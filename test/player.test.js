@@ -143,6 +143,24 @@ describe('player.js: audio-only quality control', () => {
     env.advance(700);
     expect(qualityCalls).toEqual([]);
   });
+
+  test('never sets any quality level other than tiny while audio-only is on across prior tiers', () => {
+    for (const prior of ['hd1080', 'large', 'medium', 'auto']) {
+      const { env, parts, qualityCalls } = bootPlayer();
+      parts.moviePlayer.getPlaybackQuality = () => prior;
+      env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
+      env.document.dispatchEvent(
+        new env.ctx.CustomEvent('yt-page-data-updated')
+      );
+      env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+      env.advance(2500);
+      expect(qualityCalls).toEqual([]);
+
+      env.localStorage.setItem('ytlite-block-video', 'true');
+      env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+      expect(qualityCalls).toEqual([['range', 'tiny', 'tiny']]);
+    }
+  });
 });
 
 describe('player.js: single quality sync & navigation timer hygiene', () => {

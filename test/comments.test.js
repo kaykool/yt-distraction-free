@@ -60,6 +60,55 @@ describe('comments: on-demand reveal', () => {
       ).length
     ).toBe(5);
   });
+
+  test('clicking Show comments clicks only a button inside ytd-continuation-item-renderer, never an outside [role="button"] such as the sort menu', () => {
+    const { env, parts } = boot();
+    let sortClicks = 0;
+    let contClicks = 0;
+
+    // Replace fixture children so sortMenuBtn precedes ytd-continuation-item-renderer in DOM order.
+    parts.contBtn.parentElement.remove();
+
+    const sortMenuBtn = env.document.createElement('div');
+    sortMenuBtn.id = 'sort-menu';
+    sortMenuBtn.setAttribute('role', 'button');
+    sortMenuBtn.addEventListener('click', () => {
+      sortClicks++;
+    });
+
+    const continuation = env.document.createElement(
+      'ytd-continuation-item-renderer'
+    );
+    const contBtn = env.document.createElement('div');
+    contBtn.id = 'cont-btn';
+    contBtn.setAttribute('role', 'button');
+    contBtn.addEventListener('click', () => {
+      contClicks++;
+    });
+    continuation.appendChild(contBtn);
+
+    parts.commentsHost.appendChild(sortMenuBtn);
+    parts.commentsHost.appendChild(continuation);
+
+    $$(env, '.ytlite-comments-btn').click();
+    expect(sortClicks).toBe(0);
+    expect(contClicks).toBe(1);
+
+    // Without ytd-continuation-item-renderer, an outside [role="button"] remains untouched.
+    const { env: env2, parts: parts2 } = boot();
+    parts2.contBtn.parentElement.remove();
+    let orphanSortClicks = 0;
+    const orphanSort = env2.document.createElement('div');
+    orphanSort.id = 'sort-menu';
+    orphanSort.setAttribute('role', 'button');
+    orphanSort.addEventListener('click', () => {
+      orphanSortClicks++;
+    });
+    parts2.commentsHost.appendChild(orphanSort);
+
+    $$(env2, '.ytlite-comments-btn').click();
+    expect(orphanSortClicks).toBe(0);
+  });
 });
 
 describe('comments: observer discipline', () => {

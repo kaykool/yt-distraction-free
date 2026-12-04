@@ -544,6 +544,56 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
       'Show comments'
     );
   });
+
+  test('provisional should-stamp-chat DOM cue and unflagged conversationBar never lock out a later Replay or non-live playerResponse', () => {
+    // Sub-case 1: should-stamp-chat DOM cue is provisional and yields to late data-ytlite-replay.
+    const {
+      env: e1,
+      doc: d1,
+      parts: p1,
+    } = boot({
+      href: 'https://www.youtube.com/watch?v=provDom1',
+    });
+    p1.root.setAttribute('video-id', 'provDom1');
+    p1.root.setAttribute('should-stamp-chat', '');
+    dispatch(e1, d1, 'yt-page-data-updated', spaPageDataUpdated());
+    e1.advance(700);
+    expect(cls(e1).contains('ytlite-live')).toBe(true);
+
+    d1.documentElement.setAttribute('data-ytlite-replay', 'provDom1');
+    dispatch(e1, d1, 'ytlite-live-state');
+    expect(cls(e1).contains('ytlite-live')).toBe(false);
+    expect(cls(e1).contains('ytlite-comments-hide')).toBe(true);
+    expect(d1.querySelector('.ytlite-comments-btn')?.textContent).toBe(
+      'Show comments'
+    );
+
+    // Sub-case 2: unflagged conversationBar is provisional and yields to definitive non-live playerResponse.
+    const { env: e2, doc: d2 } = boot({
+      href: 'https://www.youtube.com/watch?v=provBar1',
+    });
+    dispatch(
+      e2,
+      d2,
+      'yt-navigate-finish',
+      spaNavigateFinish({ hasLiveChat: true })
+    );
+    e2.advance(700);
+    expect(cls(e2).contains('ytlite-live')).toBe(true);
+
+    dispatch(e2, d2, 'yt-page-data-updated', {
+      playerResponse: {
+        videoDetails: {
+          videoId: 'provBar1',
+          isLive: false,
+          isLiveContent: false,
+        },
+      },
+    });
+    e2.advance(700);
+    expect(cls(e2).contains('ytlite-live')).toBe(false);
+    expect(cls(e2).contains('ytlite-comments-hide')).toBe(true);
+  });
 });
 
 describe('live detection: transition-safe DOM cues and current YouTube watch containers', () => {

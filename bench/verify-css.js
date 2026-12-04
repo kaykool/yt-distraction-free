@@ -36,7 +36,7 @@ const HAS_OPEN_CHAT = `(() => {
   return Boolean(iframe && !iframe.hidden);
 })()`;
 
-const CHECKS = [
+export const CHECKS = [
   {
     name: 'comments hidden by default',
     why: 'comments collapsed by default (.ytlite-comments-hide)',
@@ -500,6 +500,147 @@ const CHECKS = [
         else localStorage.setItem('ytlite-prev-quality', initialPrev);
         mp.pauseVideo?.();
         video.pause();
+      }
+    })()`,
+  },
+  {
+    name: 'interactive: SPA navigation Watch -> Home -> Watch cleans up and re-arms',
+    why: 'SPA navigation off a Watch Page must clear all ytlite classes/attrs/buttons, and returning must re-arm them without a full page reload',
+    run: `(async () => {
+      const html = document.documentElement;
+      const origPath = location.pathname;
+      const origHref = location.href;
+      const startedLive = html.classList.contains('ytlite-live');
+      const initialBlock = localStorage.getItem('ytlite-block-video');
+      const initialPrev = localStorage.getItem('ytlite-prev-quality');
+      const initialBlockedCls = html.classList.contains('ytlite-video-blocked');
+
+      const token = 'spa-' + Date.now();
+      window.__ytliteSpaToken = token;
+
+      const waitUntil = async (fn, ms = 8000) => {
+        const end = Date.now() + ms;
+        while (Date.now() < end) {
+          if (fn()) return true;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        return fn();
+      };
+
+      try {
+        const toggleBtn = document.querySelector('.ytlite-video-toggle-btn');
+        if (!toggleBtn) {
+          return { ok: false, detail: 'audio-only toggle button missing before SPA nav' };
+        }
+        if (toggleBtn.getAttribute('aria-pressed') !== 'true') {
+          toggleBtn.click();
+          const armed = await waitUntil(
+            () =>
+              html.classList.contains('ytlite-video-blocked') &&
+              localStorage.getItem('ytlite-block-video') === 'true',
+            1500
+          );
+          if (!armed) {
+            return { ok: false, detail: 'failed to enable AudioOnly before SPA nav' };
+          }
+        }
+
+        const logo = document.querySelector('ytd-topbar-logo-renderer a#logo, a#logo[href="/"], ytd-masthead a#logo');
+        if (!logo) {
+          return { ok: false, detail: 'masthead home logo link missing' };
+        }
+
+        logo.click();
+        const hasAnyYtliteClass = () =>
+          ['ytlite-comments-hide', 'ytlite-live', 'ytlite-sidebar-active', 'ytlite-video-blocked'].some((c) =>
+            html.classList.contains(c)
+          );
+        const hasAnyYtliteAttr = () =>
+          ['data-ytlite-live', 'data-ytlite-video', 'data-ytlite-replay'].some((a) => html.hasAttribute(a));
+
+        const onHome = await waitUntil(
+          () =>
+            location.pathname === '/' &&
+            !hasAnyYtliteClass() &&
+            !hasAnyYtliteAttr() &&
+            !document.querySelector('.ytlite-button-container'),
+          8000
+        );
+        const homeTokenSame = window.__ytliteSpaToken === token;
+        const homePrefPreserved = localStorage.getItem('ytlite-block-video') === 'true';
+        if (!onHome || !homeTokenSame || !homePrefPreserved) {
+          const classes = [...html.classList].filter((c) => c.startsWith('ytlite-'));
+          const attrs = ['data-ytlite-live', 'data-ytlite-video', 'data-ytlite-replay'].filter((a) =>
+            html.hasAttribute(a)
+          );
+          return {
+            ok: false,
+            detail:
+              'home cleanup failed: path=' +
+              location.pathname +
+              ' tokenSame=' +
+              homeTokenSame +
+              ' pref=' +
+              homePrefPreserved +
+              ' classes=' +
+              JSON.stringify(classes) +
+              ' attrs=' +
+              JSON.stringify(attrs),
+          };
+        }
+
+        history.back();
+        const backWatch = await waitUntil(() => {
+          if (location.pathname !== origPath) return false;
+          if (!html.classList.contains('ytlite-video-blocked')) return false;
+          const btn = document.querySelector('.ytlite-video-toggle-btn');
+          if (!btn || btn.getAttribute('aria-pressed') !== 'true' || !btn.classList.contains('ytlite-ao')) {
+            return false;
+          }
+          if (startedLive) {
+            return html.classList.contains('ytlite-live') && !html.classList.contains('ytlite-comments-hide');
+          }
+          if (!html.classList.contains('ytlite-comments-hide')) return false;
+          const commentsBtn = document.querySelector('.ytlite-comments-btn');
+          if (!commentsBtn || commentsBtn.textContent !== 'Show comments') return false;
+          const commentsEl = document.querySelector(
+            '#comments, ytd-comments, ytd-item-section-renderer[section-identifier="comment-item-section"]'
+          );
+          return Boolean(commentsEl && getComputedStyle(commentsEl).display === 'none');
+        }, 8000);
+
+        const backTokenSame = window.__ytliteSpaToken === token;
+        const hrefSame = location.href === origHref;
+        const mp = document.querySelector('#movie_player');
+        const mps = mp ? getComputedStyle(mp) : null;
+        const clamped = Boolean(mps && mps.maxWidth === '${PLAYER_MAX_W}px' && mps.maxHeight === '${PLAYER_MAX_H}px');
+        const ok = Boolean(onHome && homeTokenSame && homePrefPreserved && backWatch && backTokenSame && hrefSame && clamped);
+
+        return {
+          ok,
+          detail:
+            'onHome=' +
+            onHome +
+            ' backWatch=' +
+            backWatch +
+            ' tokenSame=' +
+            backTokenSame +
+            ' hrefSame=' +
+            hrefSame +
+            ' clamped=' +
+            clamped,
+        };
+      } finally {
+        if (initialBlock === null) localStorage.removeItem('ytlite-block-video');
+        else localStorage.setItem('ytlite-block-video', initialBlock);
+        if (initialPrev === null) localStorage.removeItem('ytlite-prev-quality');
+        else localStorage.setItem('ytlite-prev-quality', initialPrev);
+        html.classList.toggle('ytlite-video-blocked', initialBlockedCls);
+        delete window.__ytliteSpaToken;
+        const mp = document.querySelector('#movie_player');
+        const video = document.querySelector('#movie_player video, .html5-video-player video');
+        mp?.pauseVideo?.();
+        video?.pause?.();
       }
     })()`,
   },

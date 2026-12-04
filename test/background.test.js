@@ -21,7 +21,9 @@ function runBackground({ dynamicRules = [], failGet = false } = {}) {
   const chrome = {
     runtime: {
       onInstalled: {
-        addListener(fn) { installedHandler = fn; },
+        addListener(fn) {
+          installedHandler = fn;
+        },
       },
     },
     declarativeNetRequest: {
@@ -36,7 +38,14 @@ function runBackground({ dynamicRules = [], failGet = false } = {}) {
     },
   };
 
-  const ctx = vm.createContext({ chrome, console, Promise, Set, Array, Number });
+  const ctx = vm.createContext({
+    chrome,
+    console,
+    Promise,
+    Set,
+    Array,
+    Number,
+  });
   vm.runInContext(SOURCE, ctx, { filename: 'background.js' });
   return { chrome, calls, getHandler: () => installedHandler };
 }
@@ -52,7 +61,9 @@ describe('background.js: legacy dynamic rule cleanup', () => {
       dynamicRules: [{ id: 1001 }, { id: 1002 }, { id: 1003 }],
     });
     await getHandler()();
-    expect(plain(calls.updateDynamicRules)).toEqual([{ removeRuleIds: [1001, 1002, 1003] }]);
+    expect(plain(calls.updateDynamicRules)).toEqual([
+      { removeRuleIds: [1001, 1002, 1003] },
+    ]);
   });
 
   test('never removes ids that are not legacy', async () => {
@@ -62,11 +73,15 @@ describe('background.js: legacy dynamic rule cleanup', () => {
       dynamicRules: [{ id: 1001 }, { id: 4242 }, { id: 7 }],
     });
     await getHandler()();
-    expect(plain(calls.updateDynamicRules)).toEqual([{ removeRuleIds: [1001] }]);
+    expect(plain(calls.updateDynamicRules)).toEqual([
+      { removeRuleIds: [1001] },
+    ]);
   });
 
   test('makes no update call when no legacy rule exists', async () => {
-    const { calls, getHandler } = runBackground({ dynamicRules: [{ id: 4242 }] });
+    const { calls, getHandler } = runBackground({
+      dynamicRules: [{ id: 4242 }],
+    });
     await getHandler()();
     expect(plain(calls.updateDynamicRules)).toEqual([]);
   });
@@ -94,10 +109,21 @@ describe('background.js: legacy dynamic rule cleanup', () => {
     expect(plain(calls.updateDynamicRules)).toEqual([]);
   });
 
-  test('the legacy id list is the documented 1001-1003 range', () => {
-    const list = SOURCE.match(/LEGACY_RULE_IDS\s*=\s*\[([^\]]*)\]/);
-    expect(list).not.toBeNull();
-    const ids = list[1].split(',').map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n));
-    expect(ids).toEqual([1001, 1002, 1003]);
+  test('only removes documented legacy rule ids (1001-1003) and ignores adjacent ids', async () => {
+    const { calls, getHandler } = runBackground({
+      dynamicRules: [
+        { id: 999 },
+        { id: 1000 },
+        { id: 1001 },
+        { id: 1002 },
+        { id: 1003 },
+        { id: 1004 },
+        { id: 1005 },
+      ],
+    });
+    await getHandler()();
+    expect(plain(calls.updateDynamicRules)).toEqual([
+      { removeRuleIds: [1001, 1002, 1003] },
+    ]);
   });
 });
