@@ -191,7 +191,7 @@
   function publishLiveState() {
     if (!isWatchPage()) {
       clearPublishedLiveState();
-      return;
+      return false;
     }
 
     const root = document.documentElement;
@@ -209,7 +209,7 @@
 
     // During a fast transition, #movie_player can briefly report the previous video.
     if (data && dataVideoId && urlVideoId && dataVideoId !== urlVideoId) {
-      return;
+      return false;
     }
 
     const prevLive = root.getAttribute('data-ytlite-live');
@@ -228,7 +228,7 @@
       ) {
         notifyLiveState();
       }
-      return;
+      return true;
     }
 
     root.removeAttribute('data-ytlite-live');
@@ -239,20 +239,25 @@
       const nextReplay = replayId || 'true';
       root.setAttribute('data-ytlite-replay', nextReplay);
       if (prevLive !== null || prevReplay !== nextReplay) notifyLiveState();
-      return;
+      return true;
     }
 
     root.removeAttribute('data-ytlite-replay');
     if (prevLive !== null || prevReplay !== null) notifyLiveState();
+    return false;
   }
 
-  function scheduleWatchSync() {
+  function scheduleWatchSync({ liveSettled = false } = {}) {
     clearNavTimers();
     if (!isWatchPage()) return;
-    // The player may not be ready at either tick; both are one-shot, never polling.
-    navTimers.push(setTimeout(syncQuality, 600));
-    navTimers.push(setTimeout(publishLiveState, 600));
-    navTimers.push(setTimeout(publishLiveState, 2000));
+    // The player may not be ready at either tick; timers are one-shot and skipped when settled.
+    if (isBlocked() || Boolean(read(PREV_KEY))) {
+      navTimers.push(setTimeout(syncQuality, 600));
+    }
+    if (!liveSettled) {
+      navTimers.push(setTimeout(publishLiveState, 600));
+      navTimers.push(setTimeout(publishLiveState, 2000));
+    }
   }
 
   // Single click-time synchronization path: comments.js writes localStorage and
@@ -295,8 +300,7 @@
     clearPublishedLiveState();
   });
 
-  window.addEventListener('yt-navigate-finish', (e) => {
-    watchSyncStarted = true;
+  function updateEventReplayFromEvent(e) {
     const resp = e?.detail?.response;
     const pr =
       e?.detail?.playerResponse ||
@@ -309,34 +313,60 @@
       convBar?.liveChatRendererModel ||
       pr?.liveChatRenderer;
     const vd = pr?.videoDetails;
+    const payloadVideoId =
+      vd?.videoId ||
+      resp?.currentVideoEndpoint?.watchEndpoint?.videoId ||
+      resp?.response?.currentVideoEndpoint?.watchEndpoint?.videoId ||
+      e?.detail?.endpoint?.watchEndpoint?.videoId ||
+      null;
+    const urlVideoId = videoIdFromUrl();
+    if (payloadVideoId && urlVideoId && payloadVideoId !== urlVideoId) {
+      return false;
+    }
+
     if (
       isStreamReplayData(vd) ||
       chatRenderer?.isReplay === true ||
       chatRenderer?.liveChatRenderer?.isReplay === true
     ) {
       eventReplay = {
-        videoId: vd?.videoId || videoIdFromUrl() || null,
+        videoId: payloadVideoId || urlVideoId || null,
         path: location.pathname,
       };
-    } else if (vd) {
-      eventReplay = null;
+      return true;
     }
+    if (vd) {
+      eventReplay = null;
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('yt-navigate-finish', (e) => {
+    watchSyncStarted = true;
+    updateEventReplayFromEvent(e);
 
     if (!isWatchPage()) {
       clearNavTimers();
       clearPublishedLiveState();
       return;
     }
+    const liveSettled = publishLiveState();
+    scheduleWatchSync({ liveSettled });
+  });
+
+  document.addEventListener('yt-page-data-updated', (e) => {
+    if (!isWatchPage()) return;
+    updateEventReplayFromEvent(e);
     publishLiveState();
-    scheduleWatchSync();
   });
 
   function initWatchSync() {
     if (!isWatchPage()) return;
-    publishLiveState();
+    const liveSettled = publishLiveState();
     if (!watchSyncStarted) {
       watchSyncStarted = true;
-      scheduleWatchSync();
+      scheduleWatchSync({ liveSettled });
     }
   }
 

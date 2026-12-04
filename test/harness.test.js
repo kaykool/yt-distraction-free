@@ -546,4 +546,55 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       )
     ).toBe(true);
   });
+
+  test('Home -> Watch -> Shorts SPA navigation syncs ytlite-video-blocked and player quality across worlds', () => {
+    const { env, doc, isolated, parts, qualityCalls, navigate, advance } =
+      bootDualWorld({
+        href: 'https://www.youtube.com/',
+        storage: { 'ytlite-block-video': 'true' },
+      });
+    parts.moviePlayer.getPlaybackQuality = () => 'hd1080';
+    expect(
+      isolated.document.documentElement.classList.contains(
+        'ytlite-video-blocked'
+      )
+    ).toBe(false);
+    expect(qualityCalls).toEqual([]);
+
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-start',
+      spaNavigateStart('/watch?v=vid1')
+    );
+    navigate('https://www.youtube.com/watch?v=vid1');
+    dispatch(env, env.document, 'yt-navigate-finish', spaNavigateFinish());
+    advance(700);
+
+    expect(
+      isolated.document.documentElement.classList.contains(
+        'ytlite-video-blocked'
+      )
+    ).toBe(true);
+    expect(
+      doc
+        .querySelector('.ytlite-video-toggle-btn')
+        ?.classList.contains('ytlite-ao')
+    ).toBe(true);
+    expect(qualityCalls).toEqual([['range', 'tiny', 'tiny']]);
+
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-start',
+      spaNavigateStart('/shorts/s1')
+    );
+    navigate('https://www.youtube.com/shorts/s1');
+    dispatch(env, env.document, 'yt-navigate-finish', {});
+    expect(
+      isolated.document.documentElement.classList.contains(
+        'ytlite-video-blocked'
+      )
+    ).toBe(false);
+  });
 });

@@ -932,8 +932,8 @@ describe('provisional live-signal cache safety', () => {
       src.indexOf('function extractEventLiveSignal'),
       src.indexOf('function applyEventLiveSignal')
     );
-    expect(extractSection).toContain(
-      'return { isLive: true, definitive: false }'
+    expect(extractSection).toMatch(
+      /return\s*\{\s*isLive:\s*true\s*,\s*definitive:\s*false\b/
     );
 
     expect(src).toMatch(
@@ -942,5 +942,10 @@ describe('provisional live-signal cache safety', () => {
     expect(src).toMatch(
       /should-stamp-chat[\s\S]{0,120}return\s+cacheLive\(\s*currentVideoId\s*,\s*true\s*,\s*false\s*\)/
     );
+  });
+
+  test('comments.js uses explicit options objects instead of boolean init(true)/init(false)', () => {
+    const src = stripComments(read('comments.js'));
+    expect(/\binit\(\s*(?:true|false)\s*\)/.test(src)).toBe(false);
   });
 });

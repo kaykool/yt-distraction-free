@@ -10,6 +10,21 @@
     return path.startsWith('/watch') || path.startsWith('/live');
   }
 
+  function isVideoBlockedStored() {
+    try {
+      return localStorage.getItem('ytlite-block-video') === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function syncVideoBlockedClass(watch = isWatchPage()) {
+    document.documentElement.classList.toggle(
+      'ytlite-video-blocked',
+      Boolean(watch && isVideoBlockedStored())
+    );
+  }
+
   const hasAttr = (el, attr) =>
     Boolean(
       el && typeof el.hasAttribute === 'function' && el.hasAttribute(attr)
@@ -210,7 +225,8 @@
     if (watchEl && hasAttr(watchEl, 'panels-expanded')) return true;
 
     // Engagement panels (Ask AI, conversational AI, transcripts, chapters, etc.)
-    const panels = document.querySelectorAll(
+    const panelsRoot = document.getElementById('panels') || document;
+    const panels = panelsRoot.querySelectorAll(
       'ytd-engagement-panel-section-list-renderer'
     );
     const commentsHidden = document.documentElement.classList.contains(
@@ -248,6 +264,7 @@
   function updateSidebarState(state) {
     const watch = state?.watch !== undefined ? state.watch : isWatchPage();
     if (!watch) {
+      syncVideoBlockedClass(false);
       document.documentElement.classList.remove(
         'ytlite-live',
         'ytlite-sidebar-active'
@@ -628,11 +645,18 @@
     return null;
   }
 
+  function visibleById(id) {
+    const el = document.getElementById(id);
+    return el && !isHiddenSidebarNode(el) ? el : null;
+  }
+
   function findMountTarget(isLive) {
     if (!isLive) {
-      const commentsEl = queryVisibleMountTarget(
-        '#comments, ytd-comments, ytd-item-section-renderer[section-identifier="comment-item-section"]'
-      );
+      const commentsEl =
+        visibleById('comments') ||
+        queryVisibleMountTarget(
+          'ytd-comments, ytd-item-section-renderer[section-identifier="comment-item-section"]'
+        );
       if (commentsEl) return { el: commentsEl, fallback: false };
     }
     const metaEl = queryVisibleMountTarget(
@@ -640,14 +664,12 @@
     );
     if (metaEl) return { el: metaEl, fallback: false };
 
-    const below = queryVisibleMountTarget('#below');
+    const below = visibleById('below');
     if (below && below.children.length > 0) {
       return { el: below, fallback: false };
     }
 
-    const colFallback =
-      queryVisibleMountTarget('#primary-inner') ||
-      queryVisibleMountTarget('#primary');
+    const colFallback = visibleById('primary-inner') || visibleById('primary');
     if (colFallback && colFallback.children.length > 0) {
       return { el: colFallback, fallback: true };
     }
@@ -955,7 +977,10 @@
     }, 4000);
   }
 
-  function initVideoToggle(watch = isWatchPage(), syncQuality = false) {
+  function initVideoToggle({
+    watch = isWatchPage(),
+    syncQuality = false,
+  } = {}) {
     if (!watch) {
       disconnectVideoObserver();
       return;
@@ -992,8 +1017,8 @@
     return res;
   }
 
-  function init(state) {
-    const syncQuality = state === true || Boolean(state?.syncQuality);
+  function init(state = {}) {
+    const syncQuality = Boolean(state?.syncQuality);
     const watch = state?.watch !== undefined ? state.watch : isWatchPage();
     clearHydrationTimers();
     clearSidebarTimers();
@@ -1001,6 +1026,7 @@
     disconnectObserver();
 
     if (!watch) {
+      syncVideoBlockedClass(false);
       disconnectVideoObserver();
       disconnectPanelObserver();
       removeExistingButton();
@@ -1011,18 +1037,32 @@
       return;
     }
 
-    initVideoToggle(watch, syncQuality);
+    syncVideoBlockedClass(true);
+    initVideoToggle({ watch, syncQuality });
 
-    syncWatchUi({
+    const res = syncWatchUi({
       watch,
       isLive: state?.isLive,
     });
 
+    const settledNonLive =
+      !res.isLive &&
+      cachedDefinitive &&
+      cachedVideoId === videoIdFromUrl() &&
+      res.placed &&
+      Boolean(
+        buttonContainer &&
+        buttonContainer.isConnected &&
+        !hasAttr(buttonContainer, 'data-ytlite-fallback')
+      );
+
     // Catch deferred custom element hydration (chat frame, disabled message, comments)
-    // on cold loads and SPA transitions.
-    hydrationTimers.push(setTimeout(() => syncWatchUi(), 300));
-    hydrationTimers.push(setTimeout(() => syncWatchUi(), 1200));
-    hydrationTimers.push(setTimeout(() => syncWatchUi(), 3000));
+    // on cold loads and SPA transitions unless definitive state and reveal UI settled.
+    if (!settledNonLive) {
+      hydrationTimers.push(setTimeout(() => syncWatchUi(), 300));
+      hydrationTimers.push(setTimeout(() => syncWatchUi(), 1200));
+      hydrationTimers.push(setTimeout(() => syncWatchUi(), 3000));
+    }
   }
 
   function handleNavigateStart(e) {
@@ -1036,6 +1076,7 @@
     eventLiveSignal = null;
     const navUrl = getUrlFromEvent(e);
     const willBeWatch = navUrl ? isWatchUrl(navUrl) : isWatchPage();
+    syncVideoBlockedClass(willBeWatch);
     if (willBeWatch) {
       if (navUrl && isLiveUrl(navUrl)) {
         document.documentElement.classList.remove('ytlite-comments-hide');
@@ -1073,12 +1114,20 @@
       convBar?.liveChatRendererModel ||
       pr?.liveChatRenderer;
     const vd = pr?.videoDetails;
+    const payloadVideoId =
+      vd?.videoId ||
+      resp?.currentVideoEndpoint?.watchEndpoint?.videoId ||
+      resp?.response?.currentVideoEndpoint?.watchEndpoint?.videoId ||
+      e?.detail?.endpoint?.watchEndpoint?.videoId ||
+      null;
 
     if (vd && typeof vd === 'object') {
-      if (vd.isLive === true) return { isLive: true, definitive: true };
-      if (vd.isLiveContent === true) return { isLive: false, definitive: true };
+      if (vd.isLive === true)
+        return { isLive: true, definitive: true, videoId: payloadVideoId };
+      if (vd.isLiveContent === true)
+        return { isLive: false, definitive: true, videoId: payloadVideoId };
       if ('isLive' in vd || Object.keys(vd).length > 0)
-        return { isLive: false, definitive: true };
+        return { isLive: false, definitive: true, videoId: payloadVideoId };
     }
 
     if (chatRenderer && typeof chatRenderer === 'object') {
@@ -1086,9 +1135,9 @@
         chatRenderer.isReplay === true ||
         chatRenderer.liveChatRenderer?.isReplay === true
       ) {
-        return { isLive: false, definitive: true };
+        return { isLive: false, definitive: true, videoId: payloadVideoId };
       }
-      return { isLive: true, definitive: false };
+      return { isLive: true, definitive: false, videoId: payloadVideoId };
     }
 
     return null;
@@ -1097,6 +1146,9 @@
   function applyEventLiveSignal(e) {
     const signal = extractEventLiveSignal(e);
     const videoId = videoIdFromUrl();
+    if (signal && signal.videoId && videoId && signal.videoId !== videoId) {
+      return null;
+    }
     if (videoId && signal) {
       const hasDefinitive =
         eventLiveSignal &&
@@ -1146,7 +1198,7 @@
     placeVideoToggleButton(watch);
   }
 
-  init(true);
+  init({ syncQuality: true });
   document.addEventListener('yt-navigate-start', handleNavigateStart);
   document.addEventListener('yt-navigate-finish', handleNavigateFinish);
   document.addEventListener('yt-page-data-updated', handleDataUpdated);

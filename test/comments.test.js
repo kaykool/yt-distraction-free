@@ -1,5 +1,11 @@
 import { test, expect, describe } from 'bun:test';
-import { boot, dispatch, populateComments, expandPanel } from './helpers.js';
+import {
+  boot,
+  dispatch,
+  populateComments,
+  expandPanel,
+  spaNavigateStart,
+} from './helpers.js';
 
 const $$ = (env, sel) => env.document.querySelector(sel);
 const cls = (env) => env.document.documentElement.classList;
@@ -365,10 +371,16 @@ describe('comments: SPA navigation lifecycle', () => {
     env.advance(3500);
 
     let panelScans = 0;
-    const orig = env.document.querySelectorAll.bind(env.document);
+    const origDoc = env.document.querySelectorAll.bind(env.document);
     env.document.querySelectorAll = (sel) => {
       if (sel === 'ytd-engagement-panel-section-list-renderer') panelScans++;
-      return orig(sel);
+      return origDoc(sel);
+    };
+    const panelsEl = env.document.getElementById('panels');
+    const origPanels = panelsEl.querySelectorAll.bind(panelsEl);
+    panelsEl.querySelectorAll = (sel) => {
+      if (sel === 'ytd-engagement-panel-section-list-renderer') panelScans++;
+      return origPanels(sel);
     };
 
     dispatch(env, env.document, 'yt-navigate-finish', {
@@ -643,5 +655,80 @@ describe('comments: event-driven sidebar (zero work on routine clicks/keys)', ()
     expect(env.observers().filter((o) => o.active).length).toBe(1);
     env.advance(700);
     expect(env.observers().filter((o) => o.active).length).toBe(0);
+  });
+});
+
+describe('comments: Audio-Only SPA class sync & settled hydration skipping', () => {
+  test('SPA navigation Home -> Watch syncs ytlite-video-blocked and Watch -> Shorts/Home removes it', () => {
+    const { env } = boot({
+      href: 'https://www.youtube.com/',
+      storage: { 'ytlite-block-video': 'true' },
+    });
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(false);
+
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-start',
+      spaNavigateStart('/watch?v=vid1')
+    );
+    env.navigate('https://www.youtube.com/watch?v=vid1');
+    dispatch(env, env.document, 'yt-navigate-finish', {
+      playerResponse: {
+        videoDetails: { videoId: 'vid1', isLive: false, isLiveContent: false },
+      },
+    });
+
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(true);
+    const btn = $$(env, '.ytlite-video-toggle-btn');
+    expect(btn).not.toBeNull();
+    expect(btn.classList.contains('ytlite-ao')).toBe(true);
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+
+    // Leaving Watch Page for Shorts removes the class without erasing persisted preference.
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-start',
+      spaNavigateStart('/shorts/abc')
+    );
+    env.navigate('https://www.youtube.com/shorts/abc');
+    dispatch(env, env.document, 'yt-navigate-finish', {});
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(false);
+    expect(env.localStorage.getItem('ytlite-block-video')).toBe('true');
+
+    // Visiting Home also keeps ytlite-video-blocked off.
+    dispatch(env, env.document, 'yt-navigate-start', spaNavigateStart('/'));
+    env.navigate('https://www.youtube.com/');
+    dispatch(env, env.document, 'yt-navigate-finish', {});
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(false);
+    expect(env.localStorage.getItem('ytlite-block-video')).toBe('true');
+  });
+
+  test('settled Regular Video with definitive playerResponse skips redundant hydration timers', () => {
+    const { env } = boot({ href: 'https://www.youtube.com/' });
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-start',
+      spaNavigateStart('/watch?v=reg1')
+    );
+    env.navigate('https://www.youtube.com/watch?v=reg1');
+    dispatch(env, env.document, 'yt-navigate-finish', {
+      playerResponse: {
+        videoDetails: { videoId: 'reg1', isLive: false, isLiveContent: false },
+      },
+    });
+
+    const panelsEl = env.document.getElementById('panels');
+    let panelScans = 0;
+    const orig = panelsEl.querySelectorAll.bind(panelsEl);
+    panelsEl.querySelectorAll = (sel) => {
+      if (sel === 'ytd-engagement-panel-section-list-renderer') panelScans++;
+      return orig(sel);
+    };
+
+    env.advance(3500);
+    expect(panelScans).toBe(0);
   });
 });

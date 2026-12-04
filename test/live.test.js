@@ -216,6 +216,45 @@ describe('live detection: stale DOM cues after SPA navigation', () => {
     env.advance(700);
     expect(cls(env).contains('ytlite-live')).toBe(true);
   });
+
+  test('stale mismatched videoId in yt-page-data-updated and yt-navigate-finish payloads is ignored', () => {
+    const { env } = boot({ href: 'https://www.youtube.com/watch?v=active1' });
+    dispatch(
+      env,
+      env.document,
+      'yt-page-data-updated',
+      spaPageDataUpdated({
+        playerResponse: { videoDetails: { videoId: 'stale1', isLive: true } },
+      })
+    );
+    expect(cls(env).contains('ytlite-live')).toBe(false);
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(true);
+
+    // Must not poison cache when an unflagged navigate-finish fires next.
+    dispatch(
+      env,
+      env.document,
+      'yt-navigate-finish',
+      spaNavigateFinish({ hasLiveChat: false })
+    );
+    expect(cls(env).contains('ytlite-live')).toBe(false);
+
+    // Mismatched currentVideoEndpoint.watchEndpoint.videoId with conversationBar is also ignored.
+    dispatch(env, env.document, 'yt-navigate-finish', {
+      response: {
+        currentVideoEndpoint: { watchEndpoint: { videoId: 'stale2' } },
+        response: {
+          contents: {
+            twoColumnWatchNextResults: {
+              conversationBar: { liveChatRenderer: {} },
+            },
+          },
+        },
+      },
+    });
+    expect(cls(env).contains('ytlite-live')).toBe(false);
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(true);
+  });
 });
 
 describe('live detection: nested SPA payloads without cache poisoning', () => {

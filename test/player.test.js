@@ -434,4 +434,67 @@ describe('player.js: live-state publication (isolated world cannot call the play
     env.advance(700);
     expect(attr(env, 'data-ytlite-replay')).toBe('replayNext');
   });
+
+  test('yt-page-data-updated publishes data-ytlite-replay when yt-navigate-finish omitted playerResponse and rejects stale videoId', () => {
+    const { env, parts } = bootPlayer();
+    env.navigate('https://www.youtube.com/watch?v=repUpd');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-start'));
+    parts.moviePlayer.getVideoData = () => ({
+      isLive: false,
+      video_id: 'repUpd',
+    });
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
+    expect(attr(env, 'data-ytlite-replay')).toBeNull();
+
+    // Stale mismatched payload is ignored.
+    env.document.dispatchEvent(
+      new env.ctx.CustomEvent('yt-page-data-updated', {
+        detail: {
+          playerResponse: {
+            videoDetails: {
+              videoId: 'oldVid',
+              isLiveContent: true,
+              isLive: false,
+            },
+          },
+        },
+      })
+    );
+    expect(attr(env, 'data-ytlite-replay')).toBeNull();
+
+    // Matching replay payload publishes data-ytlite-replay immediately.
+    env.document.dispatchEvent(
+      new env.ctx.CustomEvent('yt-page-data-updated', {
+        detail: {
+          playerResponse: {
+            videoDetails: {
+              videoId: 'repUpd',
+              isLiveContent: true,
+              isLive: false,
+            },
+          },
+        },
+      })
+    );
+    expect(attr(env, 'data-ytlite-replay')).toBe('repUpd');
+  });
+
+  test('scheduleWatchSync skips redundant 600ms/2000ms timers when audio-only is off and live state settled', () => {
+    const { env, parts } = bootPlayer();
+    let videoDataCalls = 0;
+    parts.moviePlayer.getVideoData = () => {
+      videoDataCalls++;
+      return { isLive: true, video_id: 'liveSettled' };
+    };
+    env.navigate('https://www.youtube.com/watch?v=liveSettled');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-start'));
+    videoDataCalls = 0;
+
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
+    expect(videoDataCalls).toBe(1);
+    expect(attr(env, 'data-ytlite-live')).toBe('true');
+
+    env.advance(2500);
+    expect(videoDataCalls).toBe(1);
+  });
 });
