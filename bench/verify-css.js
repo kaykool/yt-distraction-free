@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Behavioral CSS verification (AGENTS.md §5).
+// Behavioral CSS verification.
 //
 // `verify:dom` proves every selector still PARSES and that the page still has the
 // anchor elements it targets. It cannot prove a rule still APPLIES: rewriting a
@@ -39,7 +39,7 @@ const HAS_OPEN_CHAT = `(() => {
 const CHECKS = [
   {
     name: 'comments hidden by default',
-    why: 'AGENTS.md §4: comments collapsed by default (.ytlite-comments-hide)',
+    why: 'comments collapsed by default (.ytlite-comments-hide)',
     run: `(() => {
       if (!(${NOT_LIVE})) {
         // Live pages deliberately trade comments for chat, so the hidden class is absent.
@@ -56,7 +56,7 @@ const CHECKS = [
   },
   {
     name: 'sidebar visibility matches page state',
-    why: 'AGENTS.md §4: #secondary hidden by default, revealed only for open live chat or active panel',
+    why: '#secondary hidden by default, revealed only for open live chat or active panel',
     run: `(() => {
       const el = document.querySelector('#secondary');
       if (!el) return { ok: false, detail: 'no #secondary' };
@@ -82,7 +82,7 @@ const CHECKS = [
   },
   {
     name: 'ambient canvas disabled',
-    why: 'AGENTS.md §3: no ambient/GPU effects',
+    why: 'no ambient/GPU effects',
     // The canvas is absent from many YouTube builds, so its absence proves nothing.
     // A probe element is injected instead: the rule must neutralise it either way.
     run: `(() => {
@@ -96,7 +96,7 @@ const CHECKS = [
   },
   {
     name: 'player clamped to 854x480',
-    why: 'AGENTS.md §4: player max-width 854px, max-height 480px',
+    why: 'player max-width 854px, max-height 480px',
     // Assert the computed clamp itself on every container in the 6-element chain.
     // Measuring the rendered box is not enough: #primary already constrains width.
     run: `(() => {
@@ -119,7 +119,7 @@ const CHECKS = [
   },
   {
     name: 'sidebar CSS reveals #secondary when active',
-    why: 'AGENTS.md §4: sidebar revealed for live chat / engagement panels',
+    why: 'sidebar revealed for live chat / engagement panels',
     // Exercise both hidden and active states regardless of whether the page started active.
     run: `(() => {
       const html = document.documentElement;
@@ -163,7 +163,7 @@ const CHECKS = [
   },
   {
     name: 'reveal button mounted',
-    why: 'AGENTS.md §4: comments rendered on demand via .ytlite-comments-btn',
+    why: 'comments rendered on demand via .ytlite-comments-btn',
     run: `(() => {
       const btn = document.querySelector('.ytlite-comments-btn');
       if (${NOT_LIVE} === false) {
@@ -219,7 +219,7 @@ const CHECKS = [
   },
   {
     name: 'masthead is opaque (no blur/alpha)',
-    why: 'AGENTS.md §3: no backdrop filters on YouTube chrome',
+    why: 'no backdrop filters on YouTube chrome',
     run: `(() => {
       const el = document.querySelector('ytd-masthead, #masthead-container');
       if (!el) return { ok: false, detail: 'no masthead' };

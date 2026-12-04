@@ -21,8 +21,7 @@ jobs:
         with:
           bun-version: latest
 
-      # Fast gate: no browser. Enforces the AGENTS.md §3 guardrails and every
-      # behavioral unit test.
+      # Fast gate: no browser. Enforces static guardrails and behavioral unit tests.
       - name: Format check (PR changed files)
         if: github.event_name == 'pull_request'
         run: bun fmt --changed=origin/${{ github.base_ref }} --check --ignore-unknown --allow-unsupported

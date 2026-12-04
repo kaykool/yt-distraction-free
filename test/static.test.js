@@ -1,6 +1,6 @@
-// Static guardrails: enforce the AGENTS.md performance rules and manifest/DNR
-// integrity without needing a browser. These fail loudly if a future edit
-// reintroduces an expensive pattern.
+// Static guardrails: enforce performance, zero-dependency, dual-world, layout,
+// and manifest/DNR contracts without needing a browser. These fail loudly if a
+// future edit reintroduces an expensive pattern or breaks an invariant.
 import { test, expect, describe } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -147,7 +147,7 @@ describe('rules.json (declarative ad/telemetry blocking)', () => {
   });
 });
 
-describe('performance guardrails (AGENTS.md §3)', () => {
+describe('performance guardrails', () => {
   const jsFiles = ['comments.js', 'player.js', 'start.js', 'background.js'];
   // Strip CSS comments so prose mentioning a forbidden pattern is not flagged.
   const css = read('hide.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -476,6 +476,16 @@ describe('verification harness integrity (verify-css & blink-parity)', () => {
 
     expect(paritySrc).toContain('expect({ sel, count: shimRes[sel] }).toEqual');
   });
+
+  test('measureForcedReflow probe uses !important and higher specificity than hide.css #primary', () => {
+    const browserSrc = stripComments(read('bench/browser.js'));
+    expect(browserSrc).toMatch(
+      /html\.ytlite-bench-toggle\s+#primary\s*\{\s*padding-left:\s*1px\s*!important;/
+    );
+    expect(browserSrc).toMatch(
+      /html\.ytlite-bench-toggle\s+#below\s*\{\s*margin-top:\s*1px\s*!important;/
+    );
+  });
 });
 
 describe('multi-URL verification support', () => {
@@ -678,5 +688,259 @@ describe('multi-URL verification support', () => {
       'https://www.youtube.com/live/good',
     ]);
     expect(closedCount).toBe(4);
+  });
+});
+
+describe('zero-dependency extension core', () => {
+  test('package.json declares no runtime dependencies', () => {
+    const pkg = JSON.parse(read('package.json'));
+    const deps = Object.keys(pkg.dependencies || {});
+    expect(deps).toEqual([]);
+  });
+
+  test('runtime extension scripts contain no module imports, exports, or require calls', () => {
+    const runtimeFiles = [
+      manifest.background.service_worker,
+      ...manifest.content_scripts.flatMap((cs) => cs.js || []),
+    ];
+    expect(runtimeFiles.length).toBeGreaterThan(0);
+    for (const file of runtimeFiles) {
+      const src = stripComments(read(file));
+      expect(/^\s*(import|export)\b/m.test(src)).toBe(false);
+      expect(/\brequire\s*\(/.test(src)).toBe(false);
+    }
+  });
+});
+
+describe('world boundaries and dual-world bridge contract', () => {
+  test('only player.js runs in the MAIN world', () => {
+    const mainScripts = manifest.content_scripts
+      .filter((cs) => cs.world === 'MAIN')
+      .flatMap((cs) => cs.js || []);
+    expect(mainScripts).toEqual(['player.js']);
+  });
+
+  test('all ISOLATED-world scripts avoid MAIN-world expandos and bootstrap globals', () => {
+    const isolatedFiles = manifest.content_scripts
+      .filter((cs) => cs.world !== 'MAIN')
+      .flatMap((cs) => cs.js || []);
+    expect(isolatedFiles.length).toBeGreaterThan(0);
+
+    const forbidden = [
+      'getVideoData',
+      'setCollapsedState',
+      'onShowHideChat',
+      'setPlaybackQuality',
+      'setPlaybackQualityRange',
+      'getPlaybackQuality',
+      'getPreferredQuality',
+      'getUserPlaybackQualityPreference',
+      'ytInitialPlayerResponse',
+      'ytInitialData',
+    ];
+    for (const file of isolatedFiles) {
+      const src = stripComments(read(file));
+      for (const sym of forbidden) {
+        expect(new RegExp(`\\b${sym}\\b`).test(src)).toBe(false);
+      }
+    }
+  });
+
+  test('cross-world ytlite-* CustomEvents omit detail payloads and pair listeners across worlds', () => {
+    const commentsSrc = stripComments(read('comments.js'));
+    const playerSrc = stripComments(read('player.js'));
+
+    const dispatched = (src) => [
+      ...src.matchAll(
+        /new\s+CustomEvent\(\s*(['"])(ytlite-[^'"]+)\1([^)]*)\)/g
+      ),
+    ];
+    const listened = (src) =>
+      new Set(
+        [...src.matchAll(/addEventListener\(\s*(['"])(ytlite-[^'"]+)\1/g)].map(
+          (m) => m[2]
+        )
+      );
+
+    const commentsDispatches = dispatched(commentsSrc);
+    const playerDispatches = dispatched(playerSrc);
+    const commentsListeners = listened(commentsSrc);
+    const playerListeners = listened(playerSrc);
+
+    expect(commentsDispatches.length).toBeGreaterThan(0);
+    expect(playerDispatches.length).toBeGreaterThan(0);
+
+    for (const m of [...commentsDispatches, ...playerDispatches]) {
+      expect(m[3].trim()).toBe('');
+    }
+    for (const m of commentsDispatches) {
+      expect(playerListeners.has(m[2])).toBe(true);
+    }
+    for (const m of playerDispatches) {
+      expect(commentsListeners.has(m[2])).toBe(true);
+    }
+  });
+
+  test('published data-ytlite-* attributes stay symmetric between player.js and comments.js', () => {
+    const playerSrc = stripComments(read('player.js'));
+    const commentsSrc = stripComments(read('comments.js'));
+    for (const attr of [
+      'data-ytlite-live',
+      'data-ytlite-video',
+      'data-ytlite-replay',
+    ]) {
+      expect(playerSrc).toContain(`setAttribute('${attr}'`);
+      expect(playerSrc).toContain(`removeAttribute('${attr}'`);
+      expect(commentsSrc).toContain(attr);
+    }
+  });
+
+  test('shared Audio-Only localStorage keys stay aligned across scripts', () => {
+    expect(read('start.js')).toContain('ytlite-block-video');
+    expect(read('comments.js')).toContain('ytlite-block-video');
+    expect(read('player.js')).toContain('ytlite-block-video');
+    expect(read('player.js')).toContain('ytlite-prev-quality');
+  });
+});
+
+describe('zero-stall Audio-Only suppression contract', () => {
+  test('rules.json never blocks media segments or googlevideo streams', () => {
+    for (const r of rules) {
+      const urlFilter = r.condition.urlFilter || '';
+      expect(urlFilter.includes('videoplayback')).toBe(false);
+      expect(urlFilter.includes('googlevideo')).toBe(false);
+      expect(r.condition.resourceTypes || []).not.toContain('media');
+    }
+  });
+
+  test('runtime scripts never hook MediaSource or SourceBuffer.appendBuffer', () => {
+    for (const file of [
+      'start.js',
+      'player.js',
+      'comments.js',
+      'background.js',
+    ]) {
+      const src = stripComments(read(file));
+      expect(/\bMediaSource\b/.test(src)).toBe(false);
+      expect(/\bSourceBuffer\b/.test(src)).toBe(false);
+      expect(/\bappendBuffer\b/.test(src)).toBe(false);
+    }
+  });
+});
+
+describe('strict MutationObserver scoping', () => {
+  test('no runtime script observes document.body or document.documentElement with subtree: true', () => {
+    for (const file of [
+      'start.js',
+      'player.js',
+      'comments.js',
+      'background.js',
+    ]) {
+      const src = stripComments(read(file));
+      expect(/\.observe\(\s*document\.body\b/.test(src)).toBe(false);
+      expect(
+        /\.observe\(\s*document\.documentElement\b[^)]*subtree\s*:\s*true/.test(
+          src
+        )
+      ).toBe(false);
+    }
+  });
+});
+
+describe('UI and layout CSS contracts', () => {
+  const css = read('hide.css').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  test('clamps watch player to 854x480 16:9 and centers watch columns', () => {
+    expect(css).toMatch(/justify-content:\s*center\s*!important/);
+    expect(css).toMatch(/max-width:\s*854px\s*!important/);
+    expect(css).toMatch(/max-height:\s*480px\s*!important/);
+    expect(css).toMatch(/aspect-ratio:\s*16\s*\/\s*9\s*!important/);
+  });
+
+  test('collapses #secondary by default and reveals it only when active or expanded', () => {
+    expect(css).toMatch(
+      /ytd-watch-flexy\s+#secondary,\s*ytd-watch-grid\s+#secondary\s*\{\s*display:\s*none\s*!important;\s*\}/
+    );
+    expect(css).toContain('html.ytlite-sidebar-active ytd-watch-flexy');
+    expect(css).toContain('ytd-watch-flexy:not([fullscreen])[panels-expanded]');
+  });
+
+  test('description cleanup targets clutter under structured description and never hides creator text', () => {
+    for (const clutter of [
+      'ytd-video-description-transcript-section-renderer',
+      'ytd-video-description-infocards-section-renderer',
+      'ytd-video-description-music-section-renderer',
+      '#footer-section',
+    ]) {
+      expect(css).toContain(`ytd-structured-description-content-renderer`);
+      expect(css).toContain(clutter);
+    }
+    for (const creatorSel of [
+      '#description-inline-expander',
+      'ytd-text-inline-expander',
+      '#attributed-snippet-text',
+    ]) {
+      expect(css.includes(creatorSel)).toBe(false);
+    }
+  });
+});
+
+describe('test, verification, and git-hook integrity', () => {
+  test('unit tests contain no silent conditional expect() assertions', () => {
+    const testFiles = fs
+      .readdirSync(path.join(ROOT, 'test'))
+      .filter((f) => f.endsWith('.test.js') && f !== 'static.test.js');
+    for (const file of testFiles) {
+      const src = stripComments(read(path.join('test', file)));
+      expect(/\bif\s*\([^)]*\)\s*(?:\{\s*)?expect\s*\(/.test(src)).toBe(false);
+    }
+  });
+
+  test('verification scripts never mask catch blocks or missing APIs with ok: true', () => {
+    for (const file of ['bench/verify-css.js', 'bench/verify-dom.js']) {
+      const src = stripComments(read(file));
+      expect(
+        /catch\s*\([^)]*\)\s*\{\s*return\s*\{\s*ok:\s*true\b/.test(src)
+      ).toBe(false);
+      expect(
+        /if\s*\(\s*!has[A-Za-z0-9_]*Api\s*\)\s*(?:\{\s*)?return\s*\{\s*ok:\s*true\b/.test(
+          src
+        )
+      ).toBe(false);
+    }
+  });
+
+  test('git hooks enforce formatting, tests, and Conventional Commits', () => {
+    const preCommit = read('.githooks/pre-commit');
+    const commitMsg = read('.githooks/commit-msg');
+    expect(preCommit).toContain('bun fmt');
+    expect(preCommit).toContain('bun run test');
+    expect(commitMsg).toContain('feat|fix|perf|chore|docs|test|refactor');
+    expect(
+      fs.statSync(path.join(ROOT, '.githooks/pre-commit')).mode & 0o111
+    ).toBeGreaterThan(0);
+    expect(
+      fs.statSync(path.join(ROOT, '.githooks/commit-msg')).mode & 0o111
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('provisional live-signal cache safety', () => {
+  test('provisional conversationBar, replay markers, and chat-stamp DOM cues never commit definitive = true', () => {
+    const src = stripComments(read('comments.js'));
+    const extractSection = src.slice(
+      src.indexOf('function extractEventLiveSignal'),
+      src.indexOf('function applyEventLiveSignal')
+    );
+    expect(extractSection).toContain(
+      'return { isLive: true, definitive: false }'
+    );
+
+    expect(src).toMatch(
+      /if\s*\(\s*isPublishedReplay\s*\)\s*\{\s*return\s+cacheLive\(\s*currentVideoId\s*,\s*false\s*,\s*false\s*\)/
+    );
+    expect(src).toMatch(
+      /should-stamp-chat[\s\S]{0,120}return\s+cacheLive\(\s*currentVideoId\s*,\s*true\s*,\s*false\s*\)/
+    );
   });
 });

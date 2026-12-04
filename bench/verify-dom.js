@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Verifies the extension against the real, live YouTube DOM before committing a
-// selector change (AGENTS.md §5).
+// selector change.
 //
 // Two independent checks:
 //   1. STRUCTURE  - the anchor element(s) the extension needs actually exist.
