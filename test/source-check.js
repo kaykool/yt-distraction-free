@@ -1,5 +1,3 @@
-// Zero-dependency comment-aware JS & CSS structural analysis helpers for static guardrails.
-
 const REGEX_PREV_KEYWORDS = new Set([
   'return',
   'throw',
@@ -72,9 +70,8 @@ export function tokenizeJs(source) {
   const n = source.length;
   let i = 0;
 
-  // Stack for `${...}` interpolations inside template literals.
   const templateBraceDepths = [];
-  // Track opening parens to know whether `)` closes a control-flow header.
+
   const parenStack = [];
 
   const readTemplateChunk = (startIdx, isHead) => {
@@ -126,20 +123,17 @@ export function tokenizeJs(source) {
   while (i < n) {
     const ch = source[i];
 
-    // Whitespace
     if (/\s/.test(ch)) {
       i++;
       continue;
     }
 
-    // Line comment
     if (ch === '/' && source[i + 1] === '/') {
       i += 2;
       while (i < n && source[i] !== '\n') i++;
       continue;
     }
 
-    // Block comment
     if (ch === '/' && source[i + 1] === '*') {
       i += 2;
       while (i < n && !(source[i] === '*' && source[i + 1] === '/')) i++;
@@ -147,13 +141,11 @@ export function tokenizeJs(source) {
       continue;
     }
 
-    // Template literal head
     if (ch === '`') {
       readTemplateChunk(i + 1, true);
       continue;
     }
 
-    // Quoted string
     if (ch === "'" || ch === '"') {
       const quote = ch;
       const start = i;
@@ -173,7 +165,6 @@ export function tokenizeJs(source) {
       continue;
     }
 
-    // Regex literal vs division `/`
     if (ch === '/' && isRegexAllowed(tokens)) {
       const start = i;
       i++;
@@ -210,7 +201,6 @@ export function tokenizeJs(source) {
       continue;
     }
 
-    // Identifier / keyword
     if (/[A-Za-z_$]/.test(ch)) {
       const start = i;
       i++;
@@ -219,7 +209,6 @@ export function tokenizeJs(source) {
       continue;
     }
 
-    // Number
     if (/[0-9]/.test(ch)) {
       const start = i;
       i++;
@@ -232,7 +221,6 @@ export function tokenizeJs(source) {
       continue;
     }
 
-    // Template interpolation braces tracking
     if (templateBraceDepths.length > 0) {
       if (ch === '{') {
         templateBraceDepths[templateBraceDepths.length - 1]++;
@@ -247,7 +235,6 @@ export function tokenizeJs(source) {
       }
     }
 
-    // Punctuators (longest match first)
     let matchedPunct = '';
     for (const mp of MULTI_PUNCTS) {
       if (source.startsWith(mp, i)) {
@@ -366,7 +353,6 @@ export function findCalls(tokens) {
     const closeIdx = findMatchingToken(tokens, openIdx, '(', ')');
     if (closeIdx === -1) continue;
 
-    // Exclude function/method declarations (`function foo(...) {` or `foo(...) {`).
     if (
       tokens[closeIdx + 1]?.type === 'punct' &&
       tokens[closeIdx + 1].value === '{'
@@ -377,7 +363,6 @@ export function findCalls(tokens) {
       continue;
     }
 
-    // Reconstruct dotted callee chain (`a.b.c` or `a?.b.c`).
     const parts = [t.value];
     let chainStart = i;
     while (chainStart >= 2) {
@@ -465,7 +450,6 @@ export function enclosingFunctionTokens(tokens, targetIndex) {
         if (prev?.type === 'punct' && prev.value === '=>') {
           isFn = true;
         } else if (prev?.type === 'punct' && prev.value === ')') {
-          // Walk backwards to matching `(`
           let depth = 0;
           let openParen = -1;
           for (let j = i - 1; j >= 0; j--) {

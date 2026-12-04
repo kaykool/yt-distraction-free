@@ -3,8 +3,6 @@ import { bootPlayer } from './helpers.js';
 
 describe('player.js: audio-only quality control', () => {
   test('is a complete no-op while audio-only is off', () => {
-    // Regression: this used to pin 480p ("large") on every load and every SPA
-    // navigation, silently overriding the level the user picked in YouTube's menu.
     const { env, qualityCalls } = bootPlayer();
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(qualityCalls).toEqual([]);
@@ -48,7 +46,6 @@ describe('player.js: audio-only quality control', () => {
       ['range', 'hd1080', 'hd1080'],
     ]);
 
-    // The saved level is consumed on restore, so a later event cannot re-apply it.
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(qualityCalls.length).toBe(2);
   });
@@ -64,7 +61,6 @@ describe('player.js: audio-only quality control', () => {
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
 
-    // Subsequent sync tick sees 'tiny' preference while stream buffer still reports 'large': keep 'auto'.
     pref = 'tiny';
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
@@ -87,7 +83,6 @@ describe('player.js: audio-only quality control', () => {
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
 
-    // An already-saved manual quality is not replaced by the 'auto' fallback on a later unready tick.
     env.localStorage.setItem('ytlite-prev-quality', 'hd1080');
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
     expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('hd1080');
@@ -125,14 +120,14 @@ describe('player.js: audio-only quality control', () => {
         detail: { quality: '480' },
       })
     );
-    // localStorage is the source of truth; the stale detail must be ignored.
+
     expect(qualityCalls).toEqual([['range', 'tiny', 'tiny']]);
   });
 
   test('SPA navigation re-applies quality after the debounce', () => {
     const { env, qualityCalls } = bootPlayer({ 'ytlite-block-video': 'true' });
     env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
-    expect(qualityCalls.length).toBe(0); // deferred via setTimeout(600)
+    expect(qualityCalls.length).toBe(0);
     env.advance(700);
     expect(qualityCalls).toEqual([['range', 'tiny', 'tiny']]);
   });
@@ -219,9 +214,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
   });
 
   test('a negative answer is never published', () => {
-    // Regression: publishing isLive:false made an unreliable cold-load reading
-    // definitive, so it outranked the DOM's own [live] attribute and a live stream
-    // could render as a normal video.
     const { env, parts } = bootPlayer();
     parts.moviePlayer.getVideoData = () => ({
       isLive: false,
@@ -319,7 +311,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
     expect(calls).toBe(1);
     expect(openedEvent).toBe(1);
 
-    // Second dispatch when already open must not call toggle method onShowHideChat again.
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-open-chat'));
     expect(calls).toBe(1);
     expect(openedEvent).toBe(1);
@@ -354,16 +345,12 @@ describe('player.js: live-state publication (isolated world cannot call the play
     env.advance(700);
     expect(attr(env, 'data-ytlite-live')).toBe('true');
 
-    // Navigate to a non-live video before the 2000ms timer fires; also verify a
-    // fresh yt-navigate-finish + fast yt-navigate-start leaves no orphaned 600ms/2000ms timers.
     env.navigate('https://www.youtube.com/watch?v=next1');
     env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-start'));
     env.advance(2500);
     expect(attr(env, 'data-ytlite-live')).toBeNull();
     expect(attr(env, 'data-ytlite-video')).toBeNull();
 
-    // Even if yt-navigate-finish armed new 600/2000ms timers, a subsequent
-    // yt-navigate-start before 600ms must cancel both timers.
     env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
     env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-start'));
     env.advance(2500);
@@ -428,7 +415,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
       video_id: 'replayNext',
     });
 
-    // Stale flexyVd lacking videoId must not match while video-id is missing.
     parts.root.data = {
       playerResponse: {
         videoDetails: { isLiveContent: true, isLive: false },
@@ -438,7 +424,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
     env.advance(700);
     expect(attr(env, 'data-ytlite-replay')).toBeNull();
 
-    // Matching flexyVd.videoId identifies the replay even before video-id is stamped.
     parts.root.data = {
       playerResponse: {
         videoDetails: {
@@ -464,7 +449,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
     env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
     expect(attr(env, 'data-ytlite-replay')).toBeNull();
 
-    // Stale mismatched payload is ignored.
     env.document.dispatchEvent(
       new env.ctx.CustomEvent('yt-page-data-updated', {
         detail: {
@@ -480,7 +464,6 @@ describe('player.js: live-state publication (isolated world cannot call the play
     );
     expect(attr(env, 'data-ytlite-replay')).toBeNull();
 
-    // Matching replay payload publishes data-ytlite-replay immediately.
     env.document.dispatchEvent(
       new env.ctx.CustomEvent('yt-page-data-updated', {
         detail: {
@@ -514,5 +497,60 @@ describe('player.js: live-state publication (isolated world cannot call the play
 
     env.advance(2500);
     expect(videoDataCalls).toBe(1);
+  });
+
+  test('SPA navigation while AudioOnly is active preserves real saved quality instead of clobbering it', () => {
+    const { env, parts, qualityCalls } = bootPlayer();
+    let q = 'hd1080';
+    parts.moviePlayer.getPlaybackQuality = () => q;
+    env.localStorage.setItem('ytlite-block-video', 'true');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('hd1080');
+
+    q = 'large';
+    env.navigate('https://www.youtube.com/watch?v=nextVid');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-start'));
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
+    env.advance(700);
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('hd1080');
+
+    env.localStorage.setItem('ytlite-block-video', 'false');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(qualityCalls.at(-1)).toEqual(['range', 'hd1080', 'hd1080']);
+  });
+
+  test('throwing setPlaybackQualityRange does not throw or corrupt ytlite-prev-quality', () => {
+    const { env, parts } = bootPlayer();
+    parts.moviePlayer.getPlaybackQuality = () => 'hd1080';
+    parts.moviePlayer.setPlaybackQualityRange = () => {
+      throw new Error('player unready');
+    };
+    env.localStorage.setItem('ytlite-block-video', 'true');
+    expect(() =>
+      env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'))
+    ).not.toThrow();
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBeNull();
+  });
+
+  test('popstate clears stale live state, marks hasSpaNavigated, and re-syncs watch state', () => {
+    const { env, parts } = bootPlayer();
+    env.ctx.ytInitialPlayerResponse = {
+      videoDetails: { videoId: 'popVid', isLiveContent: true, isLive: false },
+    };
+    parts.moviePlayer.getVideoData = () => ({
+      isLive: true,
+      video_id: 'abc123',
+    });
+    env.window.dispatchEvent(new env.ctx.CustomEvent('yt-navigate-finish'));
+    expect(attr(env, 'data-ytlite-live')).toBe('true');
+
+    env.navigate('https://www.youtube.com/watch?v=popVid');
+    parts.moviePlayer.getVideoData = () => ({
+      isLive: false,
+      video_id: 'popVid',
+    });
+    env.window.dispatchEvent(new env.ctx.Event('popstate'));
+    expect(attr(env, 'data-ytlite-live')).toBeNull();
+    expect(attr(env, 'data-ytlite-replay')).toBeNull();
   });
 });

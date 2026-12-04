@@ -1,6 +1,3 @@
-// background.js runs as a service worker: there is no DOM and no page to drive.
-// These tests inject a fake `chrome` global and execute the real file, so the
-// cleanup behavior is pinned without a browser.
 import { test, expect, describe } from 'bun:test';
 import vm from 'node:vm';
 import fs from 'node:fs';
@@ -9,9 +6,6 @@ import path from 'node:path';
 const ROOT = path.resolve(import.meta.dir, '..');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
 
-// Values created inside a vm context belong to a different realm, so their arrays
-// and objects have foreign prototypes and fail a direct toEqual comparison against
-// host literals. Round-tripping through JSON normalizes them to host values.
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function runBackground({ dynamicRules = [], failGet = false } = {}) {
@@ -67,8 +61,6 @@ describe('background.js: legacy dynamic rule cleanup', () => {
   });
 
   test('never removes ids that are not legacy', async () => {
-    // Regression: the handler used to map over *every* existing rule, so it would
-    // have wiped dynamic rules belonging to a future build.
     const { calls, getHandler } = runBackground({
       dynamicRules: [{ id: 1001 }, { id: 4242 }, { id: 7 }],
     });
@@ -94,9 +86,7 @@ describe('background.js: legacy dynamic rule cleanup', () => {
 
   test('a failing getDynamicRules does not reject the install', async () => {
     const { calls, getHandler } = runBackground({ failGet: true });
-    // Rejecting here would surface as an unchecked service-worker error. The
-    // returned promise comes from the vm realm, so it is awaited directly rather
-    // than through `expect().resolves`, which does not accept foreign thenables.
+
     let rejected = false;
     let value = 'unset';
     try {

@@ -1,18 +1,5 @@
 #!/usr/bin/env bun
-// Behavioral CSS verification.
-//
-// `verify:dom` proves every selector still PARSES and that the page still has the
-// anchor elements it targets. It cannot prove a rule still APPLIES: rewriting a
-// selector to a class that never matches keeps 100% of selectors "valid" while the
-// comments render in plain sight. This script closes that hole by loading the real
-// extension into Chrome and asserting computed styles and geometry.
-//
-// Nothing here reads the YouTube DOM shape for correctness, only for presence.
-// YouTube class names change; the properties below are the ones the extension
-// promises, so a failure means a promise is broken, not that the DOM moved.
-//
-// Usage: bun run verify:css [url ...]
-//        VERIFY_URLS=url1,url2 bun run verify:css
+
 import path from 'node:path';
 import { resolveVerifyUrls, verifyAcrossUrls } from './browser.js';
 
@@ -21,9 +8,6 @@ const SETTLE_MS = Number(process.env.BENCH_SETTLE_MS || 9000);
 const PLAYER_MAX_W = 854;
 const PLAYER_MAX_H = 480;
 
-// Pages differ in which promises apply. An active live stream intentionally suppresses the
-// comments reveal button, whereas a Stream Replay on /live/<id> has ytlite-live removed
-// and follows regular-video comment rules. Rely strictly on ytlite-live class presence.
 const NOT_LIVE = `!document.documentElement.classList.contains('ytlite-live')`;
 const HAS_OPEN_CHAT = `(() => {
   const cf = document.querySelector('ytd-live-chat-frame, #chat');
@@ -83,8 +67,7 @@ export const CHECKS = [
   {
     name: 'ambient canvas disabled',
     why: 'no ambient/GPU effects',
-    // The canvas is absent from many YouTube builds, so its absence proves nothing.
-    // A probe element is injected instead: the rule must neutralise it either way.
+
     run: `(() => {
       const el = document.createElement('div');
       el.className = 'ytp-ambient-canvas';
@@ -97,8 +80,7 @@ export const CHECKS = [
   {
     name: 'player clamped to 854x480',
     why: 'player max-width 854px, max-height 480px',
-    // Assert the computed clamp itself on every container in the 6-element chain.
-    // Measuring the rendered box is not enough: #primary already constrains width.
+
     run: `(() => {
       const sels = ['#player-container-outer', '#player-container-inner', '#player', '#ytd-player', '#movie_player', '.html5-video-player'];
       const present = sels
@@ -120,7 +102,7 @@ export const CHECKS = [
   {
     name: 'sidebar CSS reveals #secondary when active',
     why: 'sidebar revealed for live chat / engagement panels',
-    // Exercise both hidden and active states regardless of whether the page started active.
+
     run: `(() => {
       const html = document.documentElement;
       const el = document.querySelector('#secondary');

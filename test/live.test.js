@@ -1,8 +1,3 @@
-// Verifies live-stream detection precedence: authoritative YouTube event payloads
-// must win over DOM inspection, the MAIN-world player flag published by player.js
-// must be honoured, and the isolated world must never try to call page-JS player
-// methods (they are expandos that do not cross the world boundary) nor scan
-// inline bootstrap JSON.
 import { test, expect, describe } from 'bun:test';
 import {
   boot,
@@ -17,15 +12,12 @@ import {
 
 const cls = (env) => env.document.documentElement.classList;
 
-// The MAIN world publishes the player's authoritative answer on <html>; this is
-// what player.js does and what comments.js reads. Only positives are published.
 function publishPlayerLive(env, videoId = 'abc123') {
   env.document.documentElement.setAttribute('data-ytlite-live', 'true');
   env.document.documentElement.setAttribute('data-ytlite-video', videoId);
 }
 
 function countScriptScans(env) {
-  // The old last-resort path called querySelectorAll('script:not([src])').
   const state = { calls: 0 };
   const orig = env.document.querySelectorAll.bind(env.document);
   env.document.querySelectorAll = (sel) => {
@@ -96,8 +88,6 @@ describe('live detection: MAIN-world player flag', () => {
   });
 
   test('an absent flag is not treated as a negative answer', () => {
-    // The flag is only ever published positive. Absence must fall through to the
-    // other cues rather than concluding "not live".
     const { env, parts } = boot();
     parts.root.setAttribute('live', '');
     expect(env.document.documentElement.hasAttribute('data-ytlite-live')).toBe(
@@ -109,8 +99,6 @@ describe('live detection: MAIN-world player flag', () => {
   });
 
   test('inline bootstrap JSON is never scanned, even as a last resort', () => {
-    // The scan was removed: player.js publishes the authoritative answer instead,
-    // so the isolated world no longer touches megabyte-sized inline scripts.
     const { env } = boot();
     const script = env.document.createElement('script');
     script.textContent =
@@ -131,7 +119,6 @@ describe('live detection: MAIN-world player flag', () => {
   });
 
   test('the isolated world never calls player methods that only exist in MAIN', () => {
-    // Regression: getVideoData() is a page-JS expando, always undefined here.
     const { env, parts } = boot();
     let called = false;
     parts.moviePlayer.getVideoData = () => {
@@ -146,14 +133,11 @@ describe('live detection: MAIN-world player flag', () => {
 
 describe('live detection: cache correctness', () => {
   test('an early negative probe does not permanently strand a later live signal', () => {
-    // Regression: isLiveVideo() used to cache "not live" for the video id even when
-    // nothing had hydrated yet, so a later authoritative live payload was ignored.
     const { env } = boot();
     dispatch(env, env.document, 'yt-page-data-updated', {});
     env.advance(700);
     expect(cls(env).contains('ytlite-live')).toBe(false);
 
-    // Now YouTube delivers the real answer.
     dispatch(env, env.document, 'yt-navigate-finish', {
       playerResponse: { videoDetails: { isLive: true } },
     });
@@ -168,7 +152,7 @@ describe('live detection: cache correctness', () => {
     });
     env.advance(700);
     expect(cls(env).contains('ytlite-live')).toBe(false);
-    // Flip the DOM cue; the cached definitive negative must still win.
+
     parts.root.setAttribute('live', '');
     dispatch(env, env.document, 'yt-page-data-updated', {});
     env.advance(700);
@@ -195,9 +179,6 @@ describe('live detection: fallbacks when no event payload is available', () => {
 });
 
 describe('live detection: stale DOM cues after SPA navigation', () => {
-  // ytd-watch-flexy is reused across SPA navigations; its video-id and live
-  // attributes describe the previous video for a second or more after the URL
-  // changes. A mismatched video-id must disqualify them.
   test('a stale video-id disqualifies the live attributes', () => {
     const { env, parts } = boot();
     parts.root.setAttribute('video-id', 'previous-video');
@@ -230,7 +211,6 @@ describe('live detection: stale DOM cues after SPA navigation', () => {
     expect(cls(env).contains('ytlite-live')).toBe(false);
     expect(cls(env).contains('ytlite-comments-hide')).toBe(true);
 
-    // Must not poison cache when an unflagged navigate-finish fires next.
     dispatch(
       env,
       env.document,
@@ -239,7 +219,6 @@ describe('live detection: stale DOM cues after SPA navigation', () => {
     );
     expect(cls(env).contains('ytlite-live')).toBe(false);
 
-    // Mismatched currentVideoEndpoint.watchEndpoint.videoId with conversationBar is also ignored.
     dispatch(env, env.document, 'yt-navigate-finish', {
       response: {
         currentVideoEndpoint: { watchEndpoint: { videoId: 'stale2' } },
@@ -297,8 +276,6 @@ describe('live detection: nested SPA payloads without cache poisoning', () => {
       video_id: 'live1',
     });
 
-    // Real YouTube SPA events: nested response omitting playerResponse + conversationBar,
-    // followed by minimal yt-page-data-updated ({ pageType: 'watch' }).
     dispatch(env, doc, 'yt-navigate-finish', spaNavigateFinish());
     dispatch(env, doc, 'yt-page-data-updated', spaPageDataUpdated());
     advance(700);
@@ -400,7 +377,7 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
         mountChat(m.document, p, { collapsed: false });
       },
     });
-    // Set MAIN-world expandos via main.document (bootDualWorld's raw DOM).
+
     parts.moviePlayer.getVideoData = () => ({
       isLive: false,
       video_id: 'replayCold',
@@ -416,7 +393,6 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
       'Show comments'
     );
 
-    // Expanding an Engagement Panel on the Stream Replay still reveals the Sidebar.
     expandPanel(parts, 'ask');
     dispatch(env, doc, 'yt-page-data-updated', spaPageDataUpdated());
     advance(700);
@@ -479,7 +455,6 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
       video_id: 'replaySpa1',
     });
 
-    // Omitted playerResponse with unflagged liveChatRenderer arrives first.
     dispatch(
       env,
       doc,
@@ -546,7 +521,6 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
   });
 
   test('provisional should-stamp-chat DOM cue and unflagged conversationBar never lock out a later Replay or non-live playerResponse', () => {
-    // Sub-case 1: should-stamp-chat DOM cue is provisional and yields to late data-ytlite-replay.
     const {
       env: e1,
       doc: d1,
@@ -568,7 +542,6 @@ describe('live detection: strict Live Stream vs Stream Replay boundary', () => {
       'Show comments'
     );
 
-    // Sub-case 2: unflagged conversationBar is provisional and yields to definitive non-live playerResponse.
     const { env: e2, doc: d2 } = boot({
       href: 'https://www.youtube.com/watch?v=provBar1',
     });
@@ -638,7 +611,7 @@ describe('live detection: transition-safe DOM cues and current YouTube watch con
     navigate('https://www.youtube.com/watch?v=reg2');
     dispatch(env, doc, 'yt-navigate-start', spaNavigateStart('/watch?v=reg2'));
     parts.root.removeAttribute('video-id');
-    // Stale live attributes and badge linger across transition; player still returns live1.
+
     dispatch(
       env,
       doc,
@@ -657,7 +630,6 @@ describe('live detection: transition-safe DOM cues and current YouTube watch con
   });
 
   test('current player live cues honour active tooltip/live-time when video-id matches and ignore hidden badges', () => {
-    // Hidden badge must not trigger live classification even when video-id matches.
     const {
       env: e1,
       doc: d1,
@@ -678,7 +650,6 @@ describe('live detection: transition-safe DOM cues and current YouTube watch con
     e1.advance(700);
     expect(cls(e1).contains('ytlite-live')).toBe(false);
 
-    // Non-hidden active tooltip badge on behind-live stream matches when video-id matches.
     const {
       env: e2,
       doc: d2,
@@ -699,7 +670,6 @@ describe('live detection: transition-safe DOM cues and current YouTube watch con
     e2.advance(700);
     expect(cls(e2).contains('ytlite-live')).toBe(true);
 
-    // Active live time display class marks live when video-id matches.
     const {
       env: e3,
       doc: d3,
@@ -724,17 +694,14 @@ describe('live chat hydration lifecycle', () => {
       fixture: { isLive: true, unhydratedChat: true },
     });
 
-    // Sidebar is not kept blank before chat exists; comments stay unhidden on /live.
     expect(cls(env).contains('ytlite-live')).toBe(true);
     expect(cls(env).contains('ytlite-comments-hide')).toBe(false);
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
 
-    // Unrelated panel lifecycle update before chat mounts must not cancel 1200ms/3000ms hydration timers.
     dispatch(env, doc, 'yt-engagement-panel-visibility-changed', {});
     advance(1500);
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
 
-    // Chat hydrates late at ~2s; the 3000ms hydration timer recovers Sidebar without manual events.
     mountChat(main.document, parts, { collapsed: false });
     advance(1600);
 
@@ -750,7 +717,6 @@ describe('live chat hydration lifecycle', () => {
     });
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
 
-    // Simulate async hydration of "Chat is disabled for this live stream." without a collapsed event.
     advance(100);
     const msg = main.document.createElement('ytd-message-renderer');
     const txt = main.document.createElement('yt-formatted-string');
@@ -798,7 +764,6 @@ describe('live chat hydration lifecycle', () => {
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
     expect(env.observers().filter((o) => o.active).length).toBe(0);
 
-    // Live stream without any chat disconnects safely after timeout.
     const noChat = boot({
       href: 'https://www.youtube.com/live/noChatStream',
       fixture: { isLive: true, unhydratedChat: true },
@@ -807,5 +772,65 @@ describe('live chat hydration lifecycle', () => {
     noChat.env.advance(4500);
     expect(noChat.env.observers().filter((o) => o.active).length).toBe(0);
     expect(cls(noChat.env).contains('ytlite-sidebar-active')).toBe(false);
+  });
+});
+
+describe('live detection: MAIN flag precedence and stale player replay transition', () => {
+  test('data-ytlite-live="true" outranks provisional should-stamp-chat and commits definitive = true', () => {
+    const { env, parts } = boot({
+      href: 'https://www.youtube.com/watch?v=mainWins',
+      fixture: { videoId: 'mainWins' },
+    });
+    parts.root.setAttribute('should-stamp-chat', '');
+    publishPlayerLive(env, 'mainWins');
+    dispatch(env, env.document, 'yt-page-data-updated', spaPageDataUpdated());
+    expect(cls(env).contains('ytlite-live')).toBe(true);
+
+    env.document.documentElement.removeAttribute('data-ytlite-live');
+    parts.root.removeAttribute('should-stamp-chat');
+    dispatch(env, env.document, 'yt-page-data-updated', spaPageDataUpdated());
+    expect(cls(env).contains('ytlite-live')).toBe(true);
+  });
+
+  test('dual-world Live Stream -> Stream Replay with stale getVideoData publishes data-ytlite-replay immediately', () => {
+    const { env, doc, main, parts, navigate } = bootDualWorld({
+      href: 'https://www.youtube.com/watch?v=livePrev',
+      fixture: { isLive: true },
+    });
+    parts.moviePlayer.getVideoData = () => ({
+      isLive: true,
+      video_id: 'livePrev',
+    });
+    dispatch(env, doc, 'yt-navigate-finish', {});
+    expect(doc.documentElement.getAttribute('data-ytlite-live')).toBe('true');
+
+    navigate('https://www.youtube.com/watch?v=replayNext');
+    main.document.dispatchEvent(
+      new main.ctx.CustomEvent('yt-navigate-start', {
+        bubbles: true,
+        detail: spaNavigateStart('/watch?v=replayNext'),
+      })
+    );
+    main.document.dispatchEvent(
+      new main.ctx.CustomEvent('yt-navigate-finish', {
+        bubbles: true,
+        detail: spaNavigateFinish({
+          playerResponse: {
+            videoDetails: {
+              videoId: 'replayNext',
+              isLive: false,
+              isLiveContent: true,
+            },
+          },
+        }),
+      })
+    );
+
+    expect(doc.documentElement.getAttribute('data-ytlite-live')).toBeNull();
+    expect(doc.documentElement.getAttribute('data-ytlite-replay')).toBe(
+      'replayNext'
+    );
+    expect(cls(env).contains('ytlite-live')).toBe(false);
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(true);
   });
 });

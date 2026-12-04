@@ -1,4 +1,3 @@
-/* Comments hiding — controlled strictly by ytlite-comments-hide */
 html.ytlite-comments-hide #comments,
 html.ytlite-comments-hide ytd-comments,
 html.ytlite-comments-hide
@@ -10,37 +9,60 @@ html.ytlite-comments-hide
   display: none !important;
 }
 
-/* related/suggested videos right column — user doesn't use them.
-   Also kills hover-thumbnail prefetch + ad slots there while allowing AI Ask & engagement panels. */
 #secondary > ytd-watch-next-secondary-results-renderer,
 #related,
 #secondary ytd-compact-video-renderer,
 #secondary ytd-compact-radio-renderer,
 #secondary ytd-compact-playlist-renderer,
-#secondary ytd-item-section-renderer[section-identifier='related-items'] {
-  display: none !important;
-}
-
-/* GPU cost, no content value */
-.ytp-ambient-canvas {
-  display: none !important;
-}
-
-/* Event tickets, merchandise, and shopping shelves */
+#secondary ytd-item-section-renderer[section-identifier='related-items'],
+#secondary ytd-ad-slot-renderer,
+#secondary ytd-in-feed-ad-layout-renderer,
+ytd-engagement-panel-section-list-renderer[target-id*='ads'],
+ytd-engagement-panel-section-list-renderer[data-target-id*='ads'],
+.ytp-ambient-canvas,
+#cinematics,
+#cinematics-container,
 ytd-ticket-shelf-renderer,
 ytd-merch-shelf-renderer,
 ytd-product-shelf-renderer,
-#ticket-shelf {
+#ticket-shelf,
+paper-ripple,
+yt-interaction,
+tp-yt-paper-tooltip,
+.ytp-bezel,
+.ytp-bezel-text-wrapper {
   display: none !important;
 }
 
-/* Center watch page layout horizontally */
+#teaser-carousel,
+yt-video-metadata-carousel-view-model {
+  display: none !important;
+}
+
+ytd-structured-description-content-renderer
+  ytd-video-description-transcript-section-renderer,
+ytd-structured-description-content-renderer
+  ytd-video-description-infocards-section-renderer,
+ytd-structured-description-content-renderer
+  ytd-video-description-music-section-renderer,
+ytd-structured-description-content-renderer
+  ytd-video-description-course-section-renderer,
+ytd-structured-description-content-renderer ytd-horizontal-card-list-renderer,
+ytd-structured-description-content-renderer yt-video-attribute-view-model,
+ytd-structured-description-content-renderer ytd-compact-infocard-renderer,
+ytd-structured-description-content-renderer ytd-media-lockup-renderer,
+ytd-structured-description-content-renderer ytd-metadata-row-container-renderer,
+ytd-structured-description-content-renderer ytd-expandable-metadata-renderer,
+ytd-structured-description-content-renderer ytd-reel-shelf-renderer,
+ytd-structured-description-content-renderer #footer-section {
+  display: none !important;
+}
+
 ytd-watch-flexy:not([fullscreen]) #columns,
 ytd-watch-grid:not([fullscreen]) #columns {
   display: flex !important;
   justify-content: center !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
+  margin: 0 auto !important;
   max-width: 100% !important;
   width: 100% !important;
   gap: 0 !important;
@@ -49,12 +71,10 @@ ytd-watch-grid:not([fullscreen]) #columns {
 
 ytd-watch-flexy #primary,
 ytd-watch-grid #primary {
-  margin-left: auto !important;
-  margin-right: auto !important;
+  margin: 0 auto !important;
   max-width: 854px !important;
   width: 100% !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
+  padding: 0 !important;
   float: none !important;
   flex: 0 1 854px !important;
 }
@@ -62,28 +82,26 @@ ytd-watch-grid #primary {
 ytd-watch-flexy #primary-inner,
 ytd-watch-grid #primary-inner,
 ytd-watch-flexy #below,
-ytd-watch-grid #below {
-  margin-left: auto !important;
-  margin-right: auto !important;
+ytd-watch-grid #below,
+#watch-page-skeleton,
+#watch-page-skeleton #container,
+#watch-page-skeleton #info-container {
+  margin: 0 auto !important;
   max-width: 854px !important;
   width: 100% !important;
 }
 
-/* Collapse empty #secondary sidebar so it does not displace #primary to the left.
-   Avoid :has() selectors which cause style recalculation cascades on DOM mutations. */
 ytd-watch-flexy #secondary,
 ytd-watch-grid #secondary {
   display: none !important;
 }
 
-/* Display sidebar when live stream, live chat, or Ask / engagement panels are active */
 html.ytlite-sidebar-active ytd-watch-flexy:not([fullscreen]) #secondary,
 html.ytlite-sidebar-active ytd-watch-grid:not([fullscreen]) #secondary,
 ytd-watch-flexy:not([fullscreen])[panels-expanded] #secondary,
 ytd-watch-grid:not([fullscreen])[panels-expanded] #secondary {
   display: block !important;
-  margin-left: 24px !important;
-  margin-right: 0 !important;
+  margin: 0 0 0 24px !important;
   width: var(
     --ytd-watch-flexy-sidebar-width,
     var(--ytd-watch-grid-sidebar-width, 400px)
@@ -93,16 +111,13 @@ ytd-watch-grid:not([fullscreen])[panels-expanded] #secondary {
   flex: 0 0 auto !important;
 }
 
-/* When sidebar is active, align #primary without margins so #columns centers #primary + #secondary together */
 html.ytlite-sidebar-active ytd-watch-flexy #primary,
 html.ytlite-sidebar-active ytd-watch-grid #primary,
 ytd-watch-flexy[panels-expanded] #primary,
 ytd-watch-grid[panels-expanded] #primary {
-  margin-left: 0 !important;
-  margin-right: 0 !important;
+  margin: 0 !important;
 }
 
-/* Ensure secondary content (chat, Ask/engagement panels) stretches to fit sidebar width */
 html.ytlite-sidebar-active ytd-watch-flexy #secondary-inner,
 html.ytlite-sidebar-active ytd-watch-grid #secondary-inner,
 ytd-watch-flexy[panels-expanded] #secondary-inner,
@@ -110,15 +125,6 @@ ytd-watch-grid[panels-expanded] #secondary-inner {
   width: 100% !important;
 }
 
-/* Hide ad engagement panels and ad slots so ads never expand or clutter the sidebar */
-#secondary ytd-ad-slot-renderer,
-#secondary ytd-in-feed-ad-layout-renderer,
-ytd-engagement-panel-section-list-renderer[target-id*='ads'],
-ytd-engagement-panel-section-list-renderer[data-target-id*='ads'] {
-  display: none !important;
-}
-
-/* Compact player with tight height & zero vertical gap */
 ytd-watch-flexy:not([fullscreen]):not([theater]) #player-container-outer,
 ytd-watch-flexy:not([fullscreen]):not([theater]) #player-container-inner,
 ytd-watch-flexy:not([fullscreen]):not([theater]) #player,
@@ -140,10 +146,7 @@ ytd-watch-grid:not([fullscreen]):not([theater]) .html5-video-player,
   max-width: 854px !important;
   max-height: 480px !important;
   min-height: unset !important;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
+  margin: 0 auto !important;
   padding-top: 0 !important;
 }
 
@@ -164,17 +167,6 @@ ytd-watch-grid:not([fullscreen]):not([theater]) #player-container-inner,
   height: 100% !important;
 }
 
-/* Skeleton watch metadata & container layout */
-#watch-page-skeleton,
-#watch-page-skeleton #container,
-#watch-page-skeleton #info-container {
-  max-width: 854px !important;
-  width: 100% !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-}
-
-/* Solid, opaque app header & chips bar (no transparency, no blur, no alpha channel) */
 ytd-masthead,
 #masthead-container,
 div#background.ytd-masthead,
@@ -194,24 +186,12 @@ badge-shape,
   opacity: 1 !important;
 }
 
-/* Eliminate paper ripples, tooltips, and bezel pulse animations */
-paper-ripple,
-yt-interaction,
-tp-yt-paper-tooltip,
-.ytp-bezel,
-.ytp-bezel-text-wrapper {
-  display: none !important;
-}
-
-/* Disable card hover scaling & box shadows */
 ytd-rich-item-renderer,
 ytd-compact-video-renderer,
 ytd-grid-video-renderer {
   transition: none !important;
   transform: none !important;
 }
-
-/* Eliminate box-shadows, text-shadows, and drop-shadow filters on targeted YouTube chrome elements */
 
 ytd-masthead,
 #masthead-container,
@@ -241,7 +221,6 @@ yt-chip-cloud-chip-renderer,
   filter: none !important;
 }
 
-/* Comments reveal button & container styling */
 .ytlite-button-container {
   display: flex;
   gap: 12px;
@@ -251,7 +230,6 @@ yt-chip-cloud-chip-renderer,
   position: relative;
 }
 
-/* Suppress reveal button while live chat is active in sidebar */
 html.ytlite-live.ytlite-sidebar-active .ytlite-button-container {
   display: none !important;
 }
@@ -271,7 +249,7 @@ html.ytlite-live.ytlite-sidebar-active .ytlite-button-container {
   border: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, 0.3));
   border-radius: 18px;
   background: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.15));
-  color: #ffffff !important;
+  color: var(--yt-spec-text-primary, #ffffff) !important;
 }
 
 .ytlite-comments-btn:hover {
@@ -290,40 +268,12 @@ html.ytlite-live.ytlite-sidebar-active .ytlite-button-container {
   outline-offset: 2px;
 }
 
-/* Promotional teaser carousel (Live chat "Open panel", shopping, products) */
-#teaser-carousel,
-yt-video-metadata-carousel-view-model {
-  display: none !important;
-}
-
-/* Description box cleanup: remove Ask AI, Music/Games/info shelves, transcripts, channel/social links */
-ytd-structured-description-content-renderer
-  ytd-video-description-transcript-section-renderer,
-ytd-structured-description-content-renderer
-  ytd-video-description-infocards-section-renderer,
-ytd-structured-description-content-renderer
-  ytd-video-description-music-section-renderer,
-ytd-structured-description-content-renderer
-  ytd-video-description-course-section-renderer,
-ytd-structured-description-content-renderer ytd-horizontal-card-list-renderer,
-ytd-structured-description-content-renderer yt-video-attribute-view-model,
-ytd-structured-description-content-renderer ytd-compact-infocard-renderer,
-ytd-structured-description-content-renderer ytd-media-lockup-renderer,
-ytd-structured-description-content-renderer ytd-metadata-row-container-renderer,
-ytd-structured-description-content-renderer ytd-expandable-metadata-renderer,
-ytd-structured-description-content-renderer ytd-reel-shelf-renderer,
-ytd-structured-description-content-renderer #footer-section {
-  display: none !important;
-}
-
-/* Block video / Audio-only mode: skip video layout/paint & frame compositing */
 html.ytlite-video-blocked #movie_player video,
 html.ytlite-video-blocked .html5-video-player video {
   content-visibility: hidden !important;
   visibility: hidden !important;
 }
 
-/* Player toggle button beside autoplay */
 .ytp-button.ytlite-video-toggle-btn {
   display: inline-flex !important;
   align-items: center !important;
@@ -350,6 +300,11 @@ html.ytlite-video-blocked .html5-video-player video {
 
 .ytp-button.ytlite-video-toggle-btn:hover {
   opacity: 1 !important;
+}
+
+.ytp-button.ytlite-video-toggle-btn:focus-visible {
+  outline: 2px solid var(--yt-spec-call-to-action, #065fd4) !important;
+  outline-offset: -2px !important;
 }
 
 .ytp-button.ytlite-video-toggle-btn.ytlite-ao {

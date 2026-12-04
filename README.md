@@ -25,7 +25,7 @@ This extension cuts all of that out. No sidebar distractions, no ambient glow, a
 - **Ultra-Low Playback Overhead**:
   - **Zero ongoing observers**: The `MutationObserver` disconnects immediately once the button is mounted (0 running observers, 0 timers, 0 intervals during playback).
   - **Zero GPU Ambient Glow**: Disables `.ytp-ambient-canvas`, saving laptop battery and GPU shader execution.
-  - **~51% Render Tree Reduction**: Eliminates roughly 1,100 layout boxes from Blink's layout tree and cuts forced style/layout recalculation time by ~47% (measured, reproducible — see [Benchmarks](#benchmarks)).
+  - **~58% Render Tree Reduction**: Eliminates over 1,000 layout boxes from Blink's layout tree and cuts forced style/layout recalculation time by ~24% (measured, reproducible — see [Benchmarks](#benchmarks)).
 - **Pure C++ Ad & Telemetry Blocking**: Uses Chrome's native Declarative Net Request (DNR) API to block third-party trackers (DoubleClick, Google Analytics, AdServices) and YouTube telemetry (`log_event`, `feedback`) with **0 JavaScript runtime cost**. Every rule is scoped to `www.youtube.com`, so neither this extension nor its blocking applies to any other site, including `music.youtube.com` and `m.youtube.com`.
 - **Long Video Focused**: YouTube Shorts remain in their native interface with default controls and comments.
 
@@ -105,13 +105,13 @@ extension, using Chromium's own metrics — no hand-waving. Latest run
 
 | Metric                     | Baseline | Extension | Change     |
 | -------------------------- | -------- | --------- | ---------- |
-| Layout-tree nodes          | 2151     | 1054      | **-51.0%** |
-| Forced reflow (ms)         | 2.68     | 1.42      | **-47.1%** |
-| Layout duration (ms)       | 155.8    | 104.1     | -33.1%     |
-| Style recalc duration (ms) | 287.7    | 223.3     | -22.4%     |
-| Layout count               | 168      | 140       | -16.7%     |
-| Style recalcs              | 249      | 219       | -12.0%     |
-| DOM nodes                  | 5139     | 5275      | +2.6%      |
+| Layout-tree nodes          | 1838     | 767       | **-58.3%** |
+| Forced reflow (ms)         | 2.63     | 1.99      | **-24.3%** |
+| Layout duration (ms)       | 165.3    | 109.7     | -33.7%     |
+| Style recalc duration (ms) | 259.1    | 214.4     | -17.2%     |
+| Layout count               | 149      | 125       | -16.1%     |
+| Style recalcs              | 232      | 205       | -11.6%     |
+| DOM nodes                  | 4888     | 4872      | -0.3%      |
 
 Both the layout-tree reduction and the reflow reduction are the point: the
 extension removes **layout boxes**, not DOM nodes (its own button adds a few), which

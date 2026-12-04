@@ -109,7 +109,6 @@ describe('dom.js: attribute/property sync and selector engine', () => {
       )
     ).toEqual([directRelated]);
 
-    // + and ~ combinators
     const a = doc.createElement('span');
     a.className = 'a';
     const b1 = doc.createElement('span');
@@ -130,7 +129,6 @@ describe('dom.js: attribute/property sync and selector engine', () => {
     expect(doc.querySelectorAll('.a + .b')).toEqual([b1]);
     expect(doc.querySelectorAll('.a ~ .b')).toEqual([b1, bAfter]);
 
-    // Backtracking across > and descendant
     const root = doc.createElement('div');
     root.className = 'root';
     const outerSpan = doc.createElement('span');
@@ -146,7 +144,6 @@ describe('dom.js: attribute/property sync and selector engine', () => {
 
     expect(matchesSelector(link, 'div.root > span a')).toBe(true);
 
-    // Quoted spaces in attribute selectors & dynamic pseudo-classes
     const btn = doc.createElement('button');
     btn.className = 'ytlite-comments-btn';
     btn.setAttribute('aria-label', 'Show chat');
@@ -203,7 +200,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
   test('isolates page-world expandos from ISOLATED scripts and strips CustomEvent.detail across worlds', () => {
     const { env, isolated, main, parts } = bootDualWorld();
 
-    // Page-world expando on moviePlayer and chatFrame is visible in MAIN, undefined in ISOLATED.
     parts.moviePlayer.getVideoData = () => ({
       isLive: false,
       video_id: 'abc123',
@@ -215,13 +211,11 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       isolated.document.getElementById('movie_player').getVideoData
     ).toBeUndefined();
 
-    // Isolated-world expando does not leak to MAIN.
     isolated.document.getElementById('movie_player').__isoOnly = 'secret';
     expect(
       main.document.getElementById('movie_player').__isoOnly
     ).toBeUndefined();
 
-    // Cross-world CustomEvent strips detail to null in both directions.
     let mainWinDetail = 'unset';
     let isoWinDetail = 'unset';
     let mainDocDetail = 'unset';
@@ -276,7 +270,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       chatState = c ? 'collapsed' : 'open';
     };
 
-    // Toggle AudioOnly on and off via the ISOLATED button -> MAIN player.js clamps & restores.
     const toggle = doc.querySelector('.ytlite-video-toggle-btn');
     expect(toggle).not.toBeNull();
     expect(toggle.tagName).toBe('BUTTON');
@@ -302,7 +295,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       ['range', 'hd1080', 'hd1080'],
     ]);
 
-    // Show chat button in ISOLATED triggers ytlite-open-chat -> MAIN invokes setCollapsedState(false).
     const showChat = doc.querySelector('.ytlite-comments-btn');
     expect(showChat.textContent).toBe('Show chat');
     expect(showChat.getAttribute('aria-expanded')).toBe('false');
@@ -316,7 +308,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       fixture: { isLive: true, liveChatClosed: true },
     });
 
-    // Mount YouTube's internal Show/Hide button and teaser button inside DOM.
     const showHideWrap = main.document.createElement('div');
     showHideWrap.id = 'show-hide-button';
     const ytShowBtn = main.document.createElement('button');
@@ -367,7 +358,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
     ).toBe(true);
     expect(doc.querySelector('.ytlite-button-container')).toBeNull();
 
-    // Coalesced YouTube events right after opening must keep sidebar open.
     env.document.dispatchEvent(
       new env.ctx.CustomEvent('yt-action', { bubbles: true })
     );
@@ -430,7 +420,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
       video_id: 'stream99',
     });
 
-    // No event playerResponse; MAIN publishes data-ytlite-live after debounce.
     dispatch(env, env.document, 'yt-navigate-finish', {});
     env.advance(700);
 
@@ -508,7 +497,6 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
     expect(qualityCalls).toEqual([['range', 'tiny', 'tiny']]);
     expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('hd720');
 
-    // Toggle AudioOnly off, then navigate again: no quality calls during SPA nav.
     doc.querySelector('.ytlite-video-toggle-btn').click();
     expect(qualityCalls).toEqual([
       ['range', 'tiny', 'tiny'],
@@ -596,5 +584,15 @@ describe('helpers.js: dual-world execution & realistic SPA payloads', () => {
         'ytlite-video-blocked'
       )
     ).toBe(false);
+  });
+
+  test('dom.js textContent setter detaches previous children', () => {
+    const { doc, parts } = bootDualWorld();
+    const child = doc.createElement('span');
+    parts.metadata.appendChild(child);
+    expect(child.isConnected).toBe(true);
+    parts.metadata.textContent = '';
+    expect(child.isConnected).toBe(false);
+    expect(child.parentElement).toBeNull();
   });
 });

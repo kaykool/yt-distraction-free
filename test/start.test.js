@@ -44,6 +44,21 @@ describe('start.js: pre-paint class application', () => {
     expect(cls.contains('ytlite-live')).toBe(false);
   });
 
+  test('routes sharing /live or /watch prefix without boundary get no classes', () => {
+    for (const url of [
+      'https://www.youtube.com/live_chat',
+      'https://www.youtube.com/live_chat_replay',
+      'https://www.youtube.com/live_dashboard',
+      'https://www.youtube.com/watch_later',
+    ]) {
+      const cls = runStart(url, { 'ytlite-block-video': 'true' });
+      expect(cls.contains('ytlite-comments-hide')).toBe(false);
+      expect(cls.contains('ytlite-live')).toBe(false);
+      expect(cls.contains('ytlite-sidebar-active')).toBe(false);
+      expect(cls.contains('ytlite-video-blocked')).toBe(false);
+    }
+  });
+
   test('localStorage failures are contained', () => {
     const env = createEnvironment({
       href: 'https://www.youtube.com/watch?v=abc',

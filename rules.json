@@ -6,9 +6,7 @@
     },
     "condition": {
       "urlFilter": "||doubleclick.net",
-      "initiatorDomains": [
-        "www.youtube.com"
-      ]
+      "initiatorDomains": ["www.youtube.com"]
     }
   },
   {
@@ -18,9 +16,7 @@
     },
     "condition": {
       "urlFilter": "||googlesyndication.com",
-      "initiatorDomains": [
-        "www.youtube.com"
-      ]
+      "initiatorDomains": ["www.youtube.com"]
     }
   },
   {
@@ -30,9 +26,7 @@
     },
     "condition": {
       "urlFilter": "||googleadservices.com",
-      "initiatorDomains": [
-        "www.youtube.com"
-      ]
+      "initiatorDomains": ["www.youtube.com"]
     }
   },
   {
@@ -42,9 +36,7 @@
     },
     "condition": {
       "urlFilter": "||google-analytics.com",
-      "initiatorDomains": [
-        "www.youtube.com"
-      ]
+      "initiatorDomains": ["www.youtube.com"]
     }
   },
   {
@@ -54,9 +46,7 @@
     },
     "condition": {
       "urlFilter": "youtubei/v1/log_event",
-      "requestDomains": [
-        "www.youtube.com"
-      ]
+      "requestDomains": ["www.youtube.com"]
     }
   },
   {
@@ -66,9 +56,7 @@
     },
     "condition": {
       "urlFilter": "youtubei/v1/feedback",
-      "requestDomains": [
-        "www.youtube.com"
-      ]
+      "requestDomains": ["www.youtube.com"]
     }
   }
 ]

@@ -21,7 +21,7 @@ describe('comments: hidden-by-default invariant', () => {
     const btn = $$(env, '.ytlite-comments-btn');
     expect(btn).not.toBeNull();
     expect(btn.textContent).toBe('Show comments');
-    // No comment renderers have been added by the extension
+
     expect(
       parts.commentsHost.children.filter(
         (c) => c.tagName === 'YTD-COMMENT-THREAD-RENDERER'
@@ -66,7 +66,6 @@ describe('comments: on-demand reveal', () => {
     let sortClicks = 0;
     let contClicks = 0;
 
-    // Replace fixture children so sortMenuBtn precedes ytd-continuation-item-renderer in DOM order.
     parts.contBtn.parentElement.remove();
 
     const sortMenuBtn = env.document.createElement('div');
@@ -94,7 +93,6 @@ describe('comments: on-demand reveal', () => {
     expect(sortClicks).toBe(0);
     expect(contClicks).toBe(1);
 
-    // Without ytd-continuation-item-renderer, an outside [role="button"] remains untouched.
     const { env: env2, parts: parts2 } = boot();
     parts2.contBtn.parentElement.remove();
     let orphanSortClicks = 0;
@@ -123,7 +121,7 @@ describe('comments: observer discipline', () => {
         doc.getElementById('below')?.remove();
       },
     });
-    // #below is gone, so fallback mounts inside visible #primary-inner and never inside hidden #secondary/#panels.
+
     const container = $$(env, '.ytlite-button-container');
     expect(container).not.toBeNull();
     expect(container.closest('#primary-inner')).not.toBeNull();
@@ -238,12 +236,11 @@ describe('comments: observer discipline', () => {
     });
     const active = env.observers().filter((o) => o.active);
     expect(active.length).toBe(1);
-    // It must observe the scoped app-shell mount (ytd-page-manager), never document.body.
+
     expect(active[0].observations.length).toBe(1);
     expect(active[0].observations[0].target).toBe(parts.pageManager);
     expect(active[0].observations[0].options.subtree).toBe(false);
 
-    // Inject a placement target and poke the observer: button mounts + observer stops.
     const below = env.document.createElement('div');
     below.id = 'below';
     below.appendChild(env.document.createElement('ytd-watch-metadata'));
@@ -303,8 +300,6 @@ describe('comments: observer discipline', () => {
   });
 
   test('video-toggle observer never dangles or falls back to #primary-inner when no player target exists', () => {
-    // Regression: startScopedVideoObserver used to assign the observer before
-    // bailing out on a missing target, or fall back to observing #primary-inner with subtree: true.
     const { env, parts } = boot({
       mutate: ({ doc }) => {
         for (const sel of [
@@ -458,8 +453,7 @@ describe('comments: live stream handling', () => {
     });
     env.advance(4000);
     const btn = $$(env, '.ytlite-comments-btn');
-    // The button must exist (otherwise a live page with closed chat would offer no
-    // way to open it) and it must be the live "Show chat" variant.
+
     expect(btn).not.toBeNull();
     expect(btn.textContent).toBe('Show chat');
   });
@@ -481,7 +475,6 @@ describe('comments: live stream handling', () => {
     env.advance(4000);
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
 
-    // YouTube's own Hide chat: the frame is collapsed, #chatframe stays present.
     parts.chatFrame.setAttribute('collapsed', '');
     parts.chatFrame.setAttribute('hide-chat-frame', '');
     dispatch(env, env.document, 'yt-chat-collapsed-changed', {});
@@ -510,8 +503,6 @@ describe('comments: live stream handling', () => {
     env.advance(4000);
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
 
-    // SPA navigation to a normal video. YouTube collapses the old chat frame but
-    // leaves it (and #chatframe) mounted.
     parts.chatFrame.setAttribute('collapsed', '');
     parts.chatFrame.setAttribute('hide-chat-frame', '');
     env.navigate('https://www.youtube.com/watch?v=normal2');
@@ -589,7 +580,7 @@ describe('comments: sidebar reveal for engagement panels', () => {
 describe('comments: event-driven sidebar (zero work on routine clicks/keys)', () => {
   test('routine clicks and keyups trigger zero sidebar DOM-query passes', () => {
     const { env, parts } = boot();
-    env.advance(3500); // settle cold-load hydration timers before measuring input work
+    env.advance(3500);
 
     let calls = 0;
     const orig = env.document.querySelectorAll.bind(env.document);
@@ -636,7 +627,7 @@ describe('comments: event-driven sidebar (zero work on routine clicks/keys)', ()
     for (let i = 0; i < 5; i++) {
       dispatch(env, env.document, 'yt-engagement-panel-visibility-changed', {});
     }
-    expect(calls).toBe(0); // coalesced asynchronously
+    expect(calls).toBe(0);
     env.advance(700);
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
     expect(calls).toBeGreaterThan(0);
@@ -654,7 +645,6 @@ describe('comments: event-driven sidebar (zero work on routine clicks/keys)', ()
     const { env, parts } = boot();
     env.advance(3500);
 
-    // Unrelated yt-action targets must trigger zero observers and zero sidebar scans.
     let calls = 0;
     const orig = env.document.querySelectorAll.bind(env.document);
     env.document.querySelectorAll = (sel) => {
@@ -667,8 +657,6 @@ describe('comments: event-driven sidebar (zero work on routine clicks/keys)', ()
     env.advance(1000);
     expect(calls).toBe(0);
 
-    // Panel yt-action attaches a single-shot attribute observer (subtree: false)
-    // because YouTube mutates the panel's visibility right after dispatching yt-action.
     dispatch(env, parts.askPanel, 'yt-action', {});
     let active = env.observers().filter((o) => o.active);
     expect(active.length).toBe(1);
@@ -683,7 +671,6 @@ describe('comments: event-driven sidebar (zero work on routine clicks/keys)', ()
     expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
     expect(env.observers().filter((o) => o.active).length).toBe(0);
 
-    // Closing the panel via yt-action + attribute mutation collapses the sidebar.
     dispatch(env, parts.askPanel, 'yt-action', {});
     active = env.observers().filter((o) => o.active);
     expect(active.length).toBe(1);
@@ -734,7 +721,6 @@ describe('comments: Audio-Only SPA class sync & settled hydration skipping', () 
     expect(btn.classList.contains('ytlite-ao')).toBe(true);
     expect(btn.getAttribute('aria-pressed')).toBe('true');
 
-    // Leaving Watch Page for Shorts removes the class without erasing persisted preference.
     dispatch(
       env,
       env.document,
@@ -746,7 +732,6 @@ describe('comments: Audio-Only SPA class sync & settled hydration skipping', () 
     expect(cls(env).contains('ytlite-video-blocked')).toBe(false);
     expect(env.localStorage.getItem('ytlite-block-video')).toBe('true');
 
-    // Visiting Home also keeps ytlite-video-blocked off.
     dispatch(env, env.document, 'yt-navigate-start', spaNavigateStart('/'));
     env.navigate('https://www.youtube.com/');
     dispatch(env, env.document, 'yt-navigate-finish', {});
@@ -779,5 +764,109 @@ describe('comments: Audio-Only SPA class sync & settled hydration skipping', () 
 
     env.advance(3500);
     expect(panelScans).toBe(0);
+  });
+});
+
+describe('comments: edge-case hardening & regression coverage', () => {
+  test('UNSPECIFIED and COLLAPSED panel visibilities do not activate sidebar', () => {
+    const { env, parts } = boot();
+    const panelsEl = env.document.getElementById('panels');
+    const p1 = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    p1.setAttribute('target-id', 'engagement-panel-transcript');
+    p1.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_UNSPECIFIED');
+    const p2 = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    p2.setAttribute('target-id', 'engagement-panel-chapters');
+    p2.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_COLLAPSED');
+    panelsEl.appendChild(p1);
+    panelsEl.appendChild(p2);
+
+    dispatch(env, env.document, 'yt-page-data-updated', {});
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
+    expect(parts.askPanel !== undefined).toBe(true);
+  });
+
+  test('non-ad panels containing "ad" substring activate sidebar while ad/sponsor panels stay ignored', () => {
+    const { env } = boot();
+    const panelsEl = env.document.getElementById('panels');
+
+    const adSlot = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    adSlot.setAttribute('target-id', 'engagement-panel-ad-slot');
+    adSlot.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    panelsEl.appendChild(adSlot);
+    dispatch(env, env.document, 'yt-page-data-updated', {});
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
+
+    const sponsor = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    sponsor.setAttribute('target-id', 'engagement-panel-sponsor');
+    sponsor.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    panelsEl.appendChild(sponsor);
+    dispatch(env, env.document, 'yt-page-data-updated', {});
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
+
+    const dl = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    dl.setAttribute('target-id', 'engagement-panel-download');
+    dl.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    panelsEl.appendChild(dl);
+    dispatch(env, env.document, 'yt-page-data-updated', {});
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
+
+    dl.remove();
+    const lb = env.document.createElement(
+      'ytd-engagement-panel-section-list-renderer'
+    );
+    lb.setAttribute('target-id', 'engagement-panel-leaderboard');
+    lb.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+    panelsEl.appendChild(lb);
+    dispatch(env, env.document, 'yt-page-data-updated', {});
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(true);
+  });
+
+  test('same-video popstate after Show comments keeps comments visible', () => {
+    const { env } = boot({ href: 'https://www.youtube.com/watch?v=same1' });
+    $$(env, '.ytlite-comments-btn').click();
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(false);
+
+    env.navigate('https://www.youtube.com/watch?v=same1&t=42');
+    dispatch(env, env.window, 'popstate', {});
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(false);
+    expect($$(env, '.ytlite-comments-btn')).toBeNull();
+  });
+
+  test('stale foreign .ytlite-video-toggle-btn is replaced with a live working toggle button', () => {
+    const { env } = boot({
+      mutate: ({ doc, parts }) => {
+        const stale = doc.createElement('button');
+        stale.className = 'ytp-button ytlite-video-toggle-btn';
+        parts.rightControls.prepend(stale);
+      },
+    });
+    const btns = env.document.querySelectorAll('.ytlite-video-toggle-btn');
+    expect(btns.length).toBe(1);
+    btns[0].click();
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(true);
+    expect(btns[0].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('non-watch /live_chat route does not activate watch-page handling', () => {
+    const { env } = boot({
+      href: 'https://www.youtube.com/live_chat?v=abc123',
+      storage: { 'ytlite-block-video': 'true' },
+    });
+    expect(cls(env).contains('ytlite-live')).toBe(false);
+    expect(cls(env).contains('ytlite-comments-hide')).toBe(false);
+    expect(cls(env).contains('ytlite-sidebar-active')).toBe(false);
+    expect(cls(env).contains('ytlite-video-blocked')).toBe(false);
+    expect($$(env, '.ytlite-comments-btn')).toBeNull();
+    expect($$(env, '.ytlite-video-toggle-btn')).toBeNull();
   });
 });

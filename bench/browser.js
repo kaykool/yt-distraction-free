@@ -1,5 +1,3 @@
-// Launches headless Chrome (optionally with the unpacked extension) and returns a
-// page session plus lifecycle helpers used by the benchmark.
 import fs from 'node:fs';
 import { connect } from './cdp.js';
 
@@ -85,7 +83,7 @@ export async function launchPage({
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-networking',
-    // Never autoplay media: an orphaned renderer decoding video pins a CPU core.
+
     '--autoplay-policy=user-gesture-required',
     '--mute-audio',
     `--remote-debugging-port=${port}`,
@@ -163,8 +161,6 @@ export async function launchPage({
   };
 }
 
-// Waits until predicateExpr becomes truthy after navigation, avoiding the race
-// where document.documentElement is still null or an execution context resets.
 export async function waitForReady(evaluate, predicateExpr, timeoutMs = 9000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -209,18 +205,13 @@ export async function waitForReady(evaluate, predicateExpr, timeoutMs = 9000) {
   }
 }
 
-// Reads Blink's *layout tree* (distinct from DOM node count). display:none content
-// keeps its DOM nodes but loses its layout boxes, so this is the honest way to
-// measure "render tree reduction".
 export async function captureLayoutStats(send, evaluate) {
   const snap = await send('DOMSnapshot.captureSnapshot', {
     computedStyles: [],
     includePaintOrder: false,
     includeDOMRects: false,
   });
-  // Chromium's DOMSnapshot exposes layout boxes as `layout.nodeIndex`
-  // (older builds used `layout.treeNodes`). Count nodes that actually
-  // generate a layout box in the main frame only.
+
   let layoutNodes = 0;
   let frames = 0;
   for (const doc of snap.documents || []) {
@@ -252,9 +243,6 @@ export async function captureLayoutStats(send, evaluate) {
   };
 }
 
-// Forces synchronous style recalculation + layout by toggling a class that is
-// backed by a real rule, then reading geometry back. Returns average ms per
-// iteration. The same rule set is injected in both baseline and extension runs.
 export async function measureForcedReflow(evaluate, iterations = 40) {
   return evaluate(`(() => {
     const html = document.documentElement;

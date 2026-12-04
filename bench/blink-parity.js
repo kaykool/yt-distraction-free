@@ -1,10 +1,5 @@
 #!/usr/bin/env bun
-// Differential test: the Bun DOM shim must resolve the selectors the extension
-// actually uses the same way real Blink does. A synthetic tree is built with the
-// identical markup in both engines and the results are compared.
-//
-// Lives in bench/ (not test/) on purpose: unlike the unit suite it launches a real
-// browser, so `bun test` stays browser-free. Run it with `bun run test:blink`.
+
 import { test, expect, describe } from 'bun:test';
 import { Document } from '../test/dom.js';
 import { launchPage } from './browser.js';
@@ -189,7 +184,6 @@ const HTML_CLASSES = [
   'ytlite-video-blocked',
 ];
 
-// --- build the same tree in the Bun shim by parsing the markup ---
 function parseInto(doc, html) {
   const tokens = html.match(/<\/?[^>]+>|[^<]+/g) || [];
   const stack = [doc.body];
@@ -207,7 +201,7 @@ function parseInto(doc, html) {
         if (first) {
           first = false;
           continue;
-        } // skip tag name
+        }
         node.setAttribute(k, v === undefined ? '' : v);
       }
       stack[stack.length - 1].appendChild(node);
@@ -235,7 +229,6 @@ function blobResults(docObject) {
 
 describe('DOM shim vs Blink: selector parity', () => {
   test('selectors used by the extension resolve identically in both engines', async () => {
-    // Shim side
     const shimDoc = new Document();
     for (const c of HTML_CLASSES) shimDoc.documentElement.classList.add(c);
     parseInto(shimDoc, MARKUP);
@@ -263,7 +256,6 @@ describe('DOM shim vs Blink: selector parity', () => {
       };
     })();
 
-    // Blink side
     const page = await launchPage({
       port: 9631,
       profileDir: '/tmp/domtest-prof',

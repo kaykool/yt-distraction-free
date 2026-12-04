@@ -1,16 +1,5 @@
 #!/usr/bin/env bun
-// Verifies the extension against the real, live YouTube DOM before committing a
-// selector change.
-//
-// Two independent checks:
-//   1. STRUCTURE  - the anchor element(s) the extension needs actually exist.
-//   2. VALIDITY   - every selector in hide.css / the scripts still parses in Blink
-//                   (catches typo'd or removed-syntax selectors).
-// Selectors that only apply to other states (fullscreen, /live, watch-grid variant,
-// dialogs, shelves absent from a given video) are informational, not failures.
-//
-// Usage: bun run verify:dom [url ...]
-//        VERIFY_URLS=url1,url2 bun run verify:dom
+
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveVerifyUrls, verifyAcrossUrls } from './browser.js';
@@ -18,8 +7,6 @@ import { resolveVerifyUrls, verifyAcrossUrls } from './browser.js';
 const EXT_DIR = path.resolve(import.meta.dir, '..');
 const SETTLE_MS = Number(process.env.BENCH_SETTLE_MS || 9000);
 
-// Anchors the extension's logic depends on for a normal watch page.
-// `anyOf` groups express "YouTube may serve either flavour of this element".
 const REQUIRED = [
   { name: 'watch container', anyOf: ['ytd-watch-flexy', 'ytd-watch-grid'] },
   { name: 'primary column', anyOf: ['#primary'] },
@@ -133,7 +120,7 @@ export async function runVerifyDom(urls = resolveVerifyUrls(), deps = {}) {
 
 async function main() {
   const summary = await runVerifyDom(resolveVerifyUrls());
-  // Signal the exit code without process.exit(), which would skip cleanup.
+
   process.exitCode = summary.ok ? 0 : 1;
 }
 

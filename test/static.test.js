@@ -1,6 +1,3 @@
-// Static guardrails: enforce performance, zero-dependency, dual-world, layout,
-// and manifest/DNR contracts without needing a browser. Structural JS/CSS checks
-// parse tokens, calls, and stylesheet rules rather than matching brittle regexes.
 import { test, expect, describe } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -261,8 +258,6 @@ describe('manifest.json', () => {
   });
 
   test('never runs on non-YouTube subdomains', () => {
-    // Regression: *://*.youtube.com/* also matched music.youtube.com, where hide.css
-    // silently restyled elements the extension was never meant to touch.
     const patterns = [
       ...manifest.host_permissions,
       ...manifest.content_scripts.flatMap((cs) => cs.matches),
@@ -306,8 +301,6 @@ describe('rules.json (declarative ad/telemetry blocking)', () => {
   });
 
   test('every rule is scoped to YouTube, never global', () => {
-    // Regression: unscoped rules blocked DoubleClick/GA on every site the user
-    // visited, despite the extension advertising itself as YouTube-only.
     for (const r of rules) {
       const scoped = r.condition.initiatorDomains || r.condition.requestDomains;
       expect(Array.isArray(scoped) && scoped.length > 0).toBe(true);
@@ -323,14 +316,12 @@ describe('rules.json (declarative ad/telemetry blocking)', () => {
       'googleadservices.com',
     ]) {
       const rule = rules.find((r) => r.condition.urlFilter.includes(needle));
-      // Third-party hostnames cannot be matched by requestDomains, so these must
-      // gate on who is asking, not on where the request goes.
+
       expect(rule.condition.initiatorDomains).toEqual(['www.youtube.com']);
     }
   });
 
   test('no rule is scoped to a YouTube subdomain other than www', () => {
-    // music.youtube.com and m.youtube.com are separate products with their own DOM.
     for (const r of rules) {
       const scoped =
         r.condition.initiatorDomains || r.condition.requestDomains || [];
@@ -455,7 +446,6 @@ describe('performance guardrails', () => {
     expect(related).toBeDefined();
     expect(hasDecl(related, 'display', 'none', { important: true })).toBe(true);
 
-    // Teaser carousel must be its own rule, never concatenated with description cleanup selectors.
     const teaser = cssRules.find((r) =>
       r.selectors.includes('#teaser-carousel')
     );
@@ -466,7 +456,6 @@ describe('performance guardrails', () => {
     ]);
     expect(hasDecl(teaser, 'display', 'none', { important: true })).toBe(true);
 
-    // No rule should repeat both background-color and background shorthand.
     for (const r of cssRules) {
       const props = r.declarations.map((d) => d.prop);
       expect(
@@ -498,7 +487,6 @@ describe('performance guardrails', () => {
   });
 
   test('the default suite stays browser-free', () => {
-    // `bun test` must not launch Chrome. Anything needing a browser lives in bench/.
     const testFiles = fs
       .readdirSync(path.join(ROOT, 'test'))
       .filter((f) => f.endsWith('.test.js') && f !== 'static.test.js');
@@ -517,7 +505,6 @@ describe('performance guardrails', () => {
 
 describe('playback quality & Audio-Only structural contracts', () => {
   test('player.js never hardcodes any non-144p quality tier string literal', () => {
-    // Regression: hardcoded '480'/'large' pinned quality even when Audio-Only was off.
     const strings = tokenizeJs(read('player.js'))
       .filter((t) => t.type === 'string')
       .map((t) => t.value);
@@ -556,7 +543,7 @@ describe('verification harness integrity (verify-css & blink-parity)', () => {
       const calls = findCalls(tokens);
       for (let i = 0; i < tokens.length; i++) {
         if (tokens[i].type !== 'id' || tokens[i].value !== 'await') continue;
-        // Direct `await video.play(...)` is forbidden.
+
         const nextCall = calls.find((c) => c.startIndex === i + 1);
         if (!nextCall) continue;
         if (nextCall.callee === 'video.play') {
@@ -615,7 +602,6 @@ describe('verification harness integrity (verify-css & blink-parity)', () => {
     expect(audioNoQualityApi.ok).toBe(false);
     expect(audioNoQualityApi.detail).toContain('quality API');
 
-    // Never-resolving video.play() + stalled playback with .ad-showing settles quickly and reports diagnostics.
     const audioStalledAd = await runCheckInVm(
       'interactive: AudioOnly hides video, syncs quality, plays/seeks stall-free, and restores',
       ({ doc }) => {
@@ -762,7 +748,6 @@ describe('verification harness integrity (verify-css & blink-parity)', () => {
   });
 
   test('DOM-shim supports special selectors tested in bench/blink-parity.js', () => {
-    // Behavioral proof that test/dom.js evaluates *, *.class, :not(...), >, +, ~.
     const doc = new Document();
     const wrap = doc.createElement('div');
     wrap.id = 'w';
@@ -787,7 +772,6 @@ describe('verification harness integrity (verify-css & blink-parity)', () => {
     expect(doc.querySelectorAll('.alpha ~ span')).toEqual([b, c]);
     expect(matchesSelector(b, '#w > *.beta')).toBe(true);
 
-    // Ensure bench/blink-parity.js exercises all of those selector features against real Blink.
     const tokens = tokenizeJs(read('bench/blink-parity.js'));
     const stringLiterals = tokens
       .filter((t) => t.type === 'string')
