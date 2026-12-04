@@ -1350,6 +1350,49 @@ describe('UI and layout CSS contracts', () => {
     );
   });
 
+  test('keeps watch layout responsive at narrow viewports and single-column mode', () => {
+    const primaryBase = cssRules.find(
+      (r) =>
+        !r.atRule &&
+        r.selectors.includes('ytd-watch-flexy #primary') &&
+        r.declarations.some((d) => d.prop === 'min-width')
+    );
+    expect(primaryBase).toBeDefined();
+    expect(hasDecl(primaryBase, 'min-width', '0', { important: true })).toBe(
+      true
+    );
+
+    const singleColSecondary = cssRules.find((r) =>
+      r.selectors.includes(
+        'html.ytlite-sidebar-active ytd-watch-flexy[is-single-column] #secondary'
+      )
+    );
+    expect(singleColSecondary).toBeDefined();
+    expect(
+      hasDecl(singleColSecondary, 'display', 'none', { important: true })
+    ).toBe(true);
+
+    const narrowColumns = cssRules.find(
+      (r) =>
+        r.atRule === '@media (max-width: 1015px)' &&
+        r.selectors.includes('ytd-watch-flexy:not([fullscreen]) #columns')
+    );
+    expect(narrowColumns).toBeDefined();
+    expect(
+      hasDecl(narrowColumns, 'flex-direction', 'column', { important: true })
+    ).toBe(true);
+
+    const narrowPrimary = cssRules.find(
+      (r) =>
+        r.atRule === '@media (max-width: 1015px)' &&
+        r.selectors.includes('ytd-watch-flexy #primary')
+    );
+    expect(narrowPrimary).toBeDefined();
+    expect(
+      hasDecl(narrowPrimary, 'flex', '0 0 auto', { important: true })
+    ).toBe(true);
+  });
+
   test('description cleanup targets clutter under structured description and never hides creator text', () => {
     const descRule = cssRules.find((r) =>
       r.selectors.some((s) =>
