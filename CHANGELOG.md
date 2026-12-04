@@ -2,17 +2,15 @@
 
 ## [0.5.3](https://github.com/kaykool/yt-distraction-free/compare/v0.5.2...v0.5.3) (2026-12-04)
 
-
 ### Bug Fixes
 
-* **player:** preserve audio-only quality preference and update bench results ([1b69c23](https://github.com/kaykool/yt-distraction-free/commit/1b69c238a27e7e513c66198287e52fe3b37d680a))
-* **runtime:** sync audio-only SPA class, guard stale videoIds, and trim redundant timers ([72be3ac](https://github.com/kaykool/yt-distraction-free/commit/72be3ac3e180182e99e064178f0162aef418879f))
-
+- **player:** preserve audio-only quality preference and update bench results ([1b69c23](https://github.com/kaykool/yt-distraction-free/commit/1b69c238a27e7e513c66198287e52fe3b37d680a))
+- **runtime:** sync audio-only SPA class, guard stale videoIds, and trim redundant timers ([72be3ac](https://github.com/kaykool/yt-distraction-free/commit/72be3ac3e180182e99e064178f0162aef418879f))
 
 ### Performance Improvements
 
-* **bench:** collect V8 garbage before measuring retained JS heap ([97d12f8](https://github.com/kaykool/yt-distraction-free/commit/97d12f8e04959701a797586b38040c2393ad0ce8))
-* **runtime:** optimize DOM queries, harden edge cases, and strip comments ([817562c](https://github.com/kaykool/yt-distraction-free/commit/817562c1e1984d1b6c2278a41aef2a17ea7f3861))
+- **bench:** collect V8 garbage before measuring retained JS heap ([97d12f8](https://github.com/kaykool/yt-distraction-free/commit/97d12f8e04959701a797586b38040c2393ad0ce8))
+- **runtime:** optimize DOM queries, harden edge cases, and strip comments ([817562c](https://github.com/kaykool/yt-distraction-free/commit/817562c1e1984d1b6c2278a41aef2a17ea7f3861))
 
 ## [0.5.2](https://github.com/kaykool/yt-distraction-free/compare/v0.5.1...v0.5.2) (2026-11-15)
 
