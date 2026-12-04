@@ -260,8 +260,9 @@ export async function measureForcedReflow(evaluate, iterations = 40) {
     const html = document.documentElement;
     const style = document.createElement('style');
     style.id = 'ytlite-bench-style';
-    style.textContent = '.ytlite-bench-toggle #primary { padding-left: 1px; }' +
-                        '.ytlite-bench-toggle #below { margin-top: 1px; }';
+    style.textContent =
+      'html.ytlite-bench-toggle #primary { padding-left: 1px !important; }' +
+      'html.ytlite-bench-toggle #below { margin-top: 1px !important; }';
     document.head.appendChild(style);
 
     const targets = ['#secondary', '#below', '#primary', 'ytd-watch-flexy'];

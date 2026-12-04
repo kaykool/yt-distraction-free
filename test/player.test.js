@@ -53,6 +53,54 @@ describe('player.js: audio-only quality control', () => {
     expect(qualityCalls.length).toBe(2);
   });
 
+  test('remembers and restores auto via preference API even when playback resolution reports a fixed tier', () => {
+    const { env, parts, qualityCalls } = bootPlayer();
+    let pref = 'auto';
+    parts.moviePlayer.getUserPlaybackQualityPreference = () => pref;
+    parts.moviePlayer.getPreferredQuality = () => pref;
+    parts.moviePlayer.getPlaybackQuality = () => 'large';
+
+    env.localStorage.setItem('ytlite-block-video', 'true');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
+
+    // Subsequent sync tick sees 'tiny' preference while stream buffer still reports 'large': keep 'auto'.
+    pref = 'tiny';
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
+
+    env.localStorage.setItem('ytlite-block-video', 'false');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(qualityCalls).toEqual([
+      ['range', 'tiny', 'tiny'],
+      ['range', 'tiny', 'tiny'],
+      ['range', 'auto', 'auto'],
+    ]);
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBeNull();
+  });
+
+  test('falls back to auto when audio-only pins 144p before player quality is ready, without clobbering an existing saved level', () => {
+    const { env, parts, qualityCalls } = bootPlayer();
+    parts.moviePlayer.getPlaybackQuality = () => 'unknown';
+
+    env.localStorage.setItem('ytlite-block-video', 'true');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('auto');
+
+    // An already-saved manual quality is not replaced by the 'auto' fallback on a later unready tick.
+    env.localStorage.setItem('ytlite-prev-quality', 'hd1080');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(env.localStorage.getItem('ytlite-prev-quality')).toBe('hd1080');
+
+    env.localStorage.setItem('ytlite-block-video', 'false');
+    env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));
+    expect(qualityCalls).toEqual([
+      ['range', 'tiny', 'tiny'],
+      ['range', 'tiny', 'tiny'],
+      ['range', 'hd1080', 'hd1080'],
+    ]);
+  });
+
   test('restores nothing when no prior level was ever recorded', () => {
     const { env, qualityCalls } = bootPlayer();
     env.window.dispatchEvent(new env.ctx.CustomEvent('ytlite-set-quality'));

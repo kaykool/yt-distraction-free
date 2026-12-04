@@ -68,13 +68,21 @@
 
   function currentQuality() {
     const p = player();
-    if (!p || typeof p.getPlaybackQuality !== 'function') return null;
-    try {
-      const q = p.getPlaybackQuality();
-      return q && q !== 'unknown' ? q : null;
-    } catch (_) {
-      return null;
+    if (!p) return null;
+    // Prefer YouTube's user/preferred setting ('auto', 'hd1080', etc.) before
+    // active stream resolution, which reports e.g. 'large' even while on Auto.
+    for (const method of [
+      'getUserPlaybackQualityPreference',
+      'getPreferredQuality',
+      'getPlaybackQuality',
+    ]) {
+      if (typeof p[method] !== 'function') continue;
+      try {
+        const q = p[method]();
+        if (q && q !== 'unknown') return q;
+      } catch (_) {}
     }
+    return null;
   }
 
   function applyQuality(target) {
@@ -99,9 +107,15 @@
   function syncQuality() {
     if (isBlocked()) {
       const before = currentQuality();
-      if (before && before !== 'tiny' && before !== 'auto')
-        write(PREV_KEY, before);
-      applyQuality('144');
+      if (applyQuality('144')) {
+        if (before && before !== 'tiny') {
+          write(PREV_KEY, before);
+        } else if (!before && !read(PREV_KEY)) {
+          // Player was unready when Audio-only pinned 144p; fall back to 'auto'
+          // so turning Audio-only off never strands the player at 'tiny'.
+          write(PREV_KEY, 'auto');
+        }
+      }
       return;
     }
     // Restore the level the user had before Audio-only pinned it, exactly once.

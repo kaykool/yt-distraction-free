@@ -25,7 +25,7 @@ This extension cuts all of that out. No sidebar distractions, no ambient glow, a
 - **Ultra-Low Playback Overhead**:
   - **Zero ongoing observers**: The `MutationObserver` disconnects immediately once the button is mounted (0 running observers, 0 timers, 0 intervals during playback).
   - **Zero GPU Ambient Glow**: Disables `.ytp-ambient-canvas`, saving laptop battery and GPU shader execution.
-  - **~62% Render Tree Reduction**: Eliminates roughly 1,350 layout boxes from Blink's layout tree and cuts forced style/layout recalculation time by ~54% (measured, reproducible — see [Benchmarks](#benchmarks)).
+  - **~51% Render Tree Reduction**: Eliminates roughly 1,100 layout boxes from Blink's layout tree and cuts forced style/layout recalculation time by ~47% (measured, reproducible — see [Benchmarks](#benchmarks)).
 - **Pure C++ Ad & Telemetry Blocking**: Uses Chrome's native Declarative Net Request (DNR) API to block third-party trackers (DoubleClick, Google Analytics, AdServices) and YouTube telemetry (`log_event`, `feedback`) with **0 JavaScript runtime cost**. Every rule is scoped to `www.youtube.com`, so neither this extension nor its blocking applies to any other site, including `music.youtube.com` and `m.youtube.com`.
 - **Long Video Focused**: YouTube Shorts remain in their native interface with default controls and comments.
 
@@ -90,8 +90,8 @@ bun run bench:update # same, and refresh bench/results.json
   the same way. It launches Chrome, so it is a separate script rather than part of
   `bun test`.
 - `verify:dom` and `verify:css` are different checks. `verify:dom` asks whether the
-  selectors are still *valid* and their anchor elements still exist. `verify:css`
-  asks whether the rules still *do* anything: computed `display`, the player clamp,
+  selectors are still _valid_ and their anchor elements still exist. `verify:css`
+  asks whether the rules still _do_ anything: computed `display`, the player clamp,
   and document order. A selector silently renamed to a class that never matches
   passes the first and fails the second, which is why both exist. Run both (plus a
   `/live` URL when touching chat or panel logic) before committing a selector change.
@@ -103,15 +103,15 @@ YouTube watch page rendered in headless Chrome **with and without** the unpacked
 extension, using Chromium's own metrics — no hand-waving. Latest run
 (`bun run bench:update`, 3 runs, medians):
 
-| Metric | Baseline | Extension | Change |
-| --- | --- | --- | --- |
-| Layout-tree nodes | 2177 | 818 | **-62.4%** |
-| Forced reflow (ms) | 1.40 | 0.64 | **-54.4%** |
-| Layout duration (ms) | 141.1 | 105.9 | -24.9% |
-| Style recalc duration (ms) | 234.8 | 162.6 | -30.7% |
-| Layout count | 159 | 134 | -15.7% |
-| Style recalcs | 236 | 216 | -8.5% |
-| DOM nodes | 5171 | 5617 | +8.6% |
+| Metric                     | Baseline | Extension | Change     |
+| -------------------------- | -------- | --------- | ---------- |
+| Layout-tree nodes          | 2151     | 1054      | **-51.0%** |
+| Forced reflow (ms)         | 2.68     | 1.42      | **-47.1%** |
+| Layout duration (ms)       | 155.8    | 104.1     | -33.1%     |
+| Style recalc duration (ms) | 287.7    | 223.3     | -22.4%     |
+| Layout count               | 168      | 140       | -16.7%     |
+| Style recalcs              | 249      | 219       | -12.0%     |
+| DOM nodes                  | 5139     | 5275      | +2.6%      |
 
 Both the layout-tree reduction and the reflow reduction are the point: the
 extension removes **layout boxes**, not DOM nodes (its own button adds a few), which
