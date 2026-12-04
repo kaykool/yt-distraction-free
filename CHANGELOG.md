@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.4](https://github.com/kaykool/yt-distraction-free/compare/v0.5.3...v0.5.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **css:** keep watch layout responsive in narrow and single-column viewports ([d2482b4](https://github.com/kaykool/yt-distraction-free/commit/d2482b45700b33c41f65c63411db525b4c945c6a))
+
 ## [0.5.3](https://github.com/kaykool/yt-distraction-free/compare/v0.5.2...v0.5.3) (2026-12-04)
 
 ### Bug Fixes
