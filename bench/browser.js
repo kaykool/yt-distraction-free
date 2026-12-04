@@ -225,6 +225,9 @@ export async function captureLayoutStats(send, evaluate) {
 
   const domNodes = await evaluate('document.getElementsByTagName("*").length');
 
+  await send('HeapProfiler.enable');
+  await send('HeapProfiler.collectGarbage');
+  await send('HeapProfiler.collectGarbage');
   const metrics = await send('Performance.getMetrics');
   const metric = (name) =>
     metrics.metrics.find((m) => m.name === name)?.value ?? 0;
